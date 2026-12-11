@@ -282,9 +282,9 @@ const BOT_APP = 'https://t.me/your_bot/app'; // ссылка на Mini App (дл
 const SUPPORT = 'https://t.me/your_support';  // поддержка
 let FREE = 5;                       // бесплатных серий в каждом сериале
 let PLANS = {                       // три тарифа, цены в Telegram Stars
-  series: {name: 'Только этот сериал', sub: 'Все серии навсегда', price: 114},
-  week:   {name: 'Все сериалы — 7 дней', sub: 'Безлимит на неделю', price: 229, days: 7, badge: 'Популярный'},
-  month:  {name: 'Все сериалы — месяц', sub: 'Безлимит на 30 дней', price: 574, days: 30, b2: 1}
+  series: {name: 'Только этот сериал', sub: 'Все серии навсегда', price: 229},
+  week:   {name: 'Все сериалы — 7 дней', sub: 'Безлимит на неделю', price: 459, days: 7, badge: 'Популярный'},
+  month:  {name: 'Все сериалы — месяц', sub: 'Безлимит на 30 дней', price: 1148, days: 30, b2: 1}
 };
 let KZT = 8.7;                         // ≈ тенге за 1 ⭐ для покупателя (меняется в админке)
 const tg_ = n => '≈ ' + (Math.round(n * KZT / 10) * 10).toLocaleString('ru-RU') + ' ₸';

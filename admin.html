@@ -360,7 +360,7 @@ function makeDemo() {
   const names = ['Айгерім','Дамир','Алина','Арман','Мадина','Ерлан','Асель','Тимур','Дана','Нурлан','Камила','Руслан','Аружан','Санжар','Жанна','Олжас','Виктория','Артём','Динара','Бекзат'];
   const users = {};
   for (let i = 0; i < 46; i++) { const id = 500000000 + Math.floor(rnd() * 4e8); const first = now - rnd() * 20 * day; users[id] = {id, first_name: names[i % names.length], username: rnd() > .3 ? names[i % names.length].toLowerCase().replace(/[^a-zа-я]/g, '') + Math.floor(rnd() * 99) : '', first, last: first + rnd() * (now - first), bought: [], vip: 0} }
-  const ids = Object.keys(users), pays = [], P = {series: 114, week: 229, month: 574};
+  const ids = Object.keys(users), pays = [], P = {series: 229, week: 459, month: 1148};
   for (let i = 0; i < 74; i++) {
     const u = users[ids[Math.floor(rnd() * ids.length)]], r = rnd(), plan = r < .55 ? 'series' : r < .87 ? 'week' : 'month';
     const s = plan === 'series' ? cat[Math.floor(rnd() * 6)].id : null, date = now - Math.pow(rnd(), 1.4) * 14 * day;
@@ -368,7 +368,7 @@ function makeDemo() {
     if (plan === 'series') { if (!u.bought.includes(s)) u.bought.push(s) } else u.vip = Math.max(u.vip, date + (plan === 'week' ? 7 : 30) * day);
   }
   pays.sort((a, b) => b.date - a.date);
-  return {catalog: cat, users, payments: pays, settings: {free: 5, kzt: 8.7, net: 5.9, plans: {series: {title: 'Весь сериал', price: 114}, week: {title: 'Все сериалы — 7 дней', price: 229, days: 7}, month: {title: 'Все сериалы — месяц', price: 574, days: 30}}, top: ['prince','kod','nasl','ten','gorod','signal']}};
+  return {catalog: cat, users, payments: pays, settings: {free: 5, kzt: 8.7, net: 5.9, plans: {series: {title: 'Весь сериал', price: 229}, week: {title: 'Все сериалы — 7 дней', price: 459, days: 7}, month: {title: 'Все сериалы — месяц', price: 1148, days: 30}}, top: ['prince','kod','nasl','ten','gorod','signal']}};
 }
 function stats(db) {
   const now = Date.now(), day = 864e5, paid = db.payments.filter(p => !p.refunded), sum = a => a.reduce((x, p) => x + p.amount, 0);
