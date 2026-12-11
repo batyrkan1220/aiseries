@@ -71,7 +71,8 @@ function touchUser(u) {
 }
 const isAdmin = req => {
   const h = (req.headers.authorization || '').replace(/^Bearer /, '');
-  if (!ADMIN_PASSWORD || !h) return false;
+  if (!ADMIN_PASSWORD) return true; // пароль не задан — админка открыта
+  if (!h) return false;
   const a = Buffer.from(h), b = Buffer.from(ADMIN_PASSWORD);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
@@ -214,7 +215,7 @@ http.createServer(async (req, res) => {
       if (!isAdmin(req)) return json(res, 401, { error: 'Неверный пароль' });
       const a = p.slice(11);
 
-      if (a === 'login') return json(res, 200, { ok: true });
+      if (a === 'login') return json(res, 200, { ok: true, open: !ADMIN_PASSWORD });
       if (a === 'stats') return json(res, 200, stats());
       if (a === 'catalog' && req.method === 'GET') return json(res, 200, { catalog: db.catalog, settings: db.settings });
       if (a === 'catalog' && req.method === 'PUT') {
@@ -297,7 +298,7 @@ http.createServer(async (req, res) => {
   } catch (e) { console.error(e); json(res, 500, { error: 'server error' }); }
 }).listen(PORT, async () => {
   console.log('Сервер на порту ' + PORT);
-  if (!ADMIN_PASSWORD) console.warn('ВНИМАНИЕ: задайте ADMIN_PASSWORD, иначе вход в админку невозможен');
+  if (!ADMIN_PASSWORD) console.warn('ВНИМАНИЕ: ADMIN_PASSWORD не задан — админка открыта всем, кто знает ссылку');
   if (TOKEN && PUBLIC_URL) {
     const r = await tg('setWebhook', { url: PUBLIC_URL + '/webhook', allowed_updates: ['message', 'pre_checkout_query'] });
     console.log('Вебхук:', r.ok ? 'установлен' : r.description);

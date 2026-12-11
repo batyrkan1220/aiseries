@@ -430,7 +430,7 @@ async function start() {
   try { const r = await fetch('api/catalog', {cache: 'no-store'}); await r.json(); server = r.ok } catch(e) {}
   if (!server) { DEMO = true; D = makeDemo(); $('#demoNote').hidden = false; $('#logout').hidden = true; return enter() }
   try { tok = sessionStorage.getItem('adm') || '' } catch(e) {}
-  if (tok) { try { await api('login'); return enter() } catch(e) {} }
+  try { const l = await api('login'); if (l.open) { $('#demoNote').textContent = 'Пароль не задан: админка открыта всем, кто знает ссылку. Чтобы закрыть её, добавьте ADMIN_PASSWORD в настройках Render (Environment).'; $('#demoNote').hidden = false; $('#logout').hidden = true } return enter() } catch(e) {}
   $('#login').hidden = false; $('#pw').focus();
 }
 $('#lform').addEventListener('submit', async e => {
