@@ -174,6 +174,7 @@ aside .sp{flex:1}
 .toplist button{height:38px;padding:0 12px;border-radius:19px;background:var(--card2);font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
 .toplist button.on{background:#fff;color:#000}
 .toplist button b{width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:11px;display:grid;place-items:center}
+.kz{margin:12px 0 0!important;font-size:13px;color:var(--mute)}.kz b{color:#fff}
 .savebar{position:sticky;bottom:12px;display:flex;justify-content:flex-end;margin-top:16px}
 </style>
 <section id="v-plans" hidden>
@@ -359,7 +360,7 @@ function makeDemo() {
   const names = ['Айгерім','Дамир','Алина','Арман','Мадина','Ерлан','Асель','Тимур','Дана','Нурлан','Камила','Руслан','Аружан','Санжар','Жанна','Олжас','Виктория','Артём','Динара','Бекзат'];
   const users = {};
   for (let i = 0; i < 46; i++) { const id = 500000000 + Math.floor(rnd() * 4e8); const first = now - rnd() * 20 * day; users[id] = {id, first_name: names[i % names.length], username: rnd() > .3 ? names[i % names.length].toLowerCase().replace(/[^a-zа-я]/g, '') + Math.floor(rnd() * 99) : '', first, last: first + rnd() * (now - first), bought: [], vip: 0} }
-  const ids = Object.keys(users), pays = [], P = {series: 99, week: 249, month: 699};
+  const ids = Object.keys(users), pays = [], P = {series: 114, week: 229, month: 574};
   for (let i = 0; i < 74; i++) {
     const u = users[ids[Math.floor(rnd() * ids.length)]], r = rnd(), plan = r < .55 ? 'series' : r < .87 ? 'week' : 'month';
     const s = plan === 'series' ? cat[Math.floor(rnd() * 6)].id : null, date = now - Math.pow(rnd(), 1.4) * 14 * day;
@@ -367,7 +368,7 @@ function makeDemo() {
     if (plan === 'series') { if (!u.bought.includes(s)) u.bought.push(s) } else u.vip = Math.max(u.vip, date + (plan === 'week' ? 7 : 30) * day);
   }
   pays.sort((a, b) => b.date - a.date);
-  return {catalog: cat, users, payments: pays, settings: {free: 5, plans: {series: {title: 'Весь сериал', price: 99}, week: {title: 'Все сериалы — 7 дней', price: 249, days: 7}, month: {title: 'Все сериалы — месяц', price: 699, days: 30}}, top: ['prince','kod','nasl','ten','gorod','signal']}};
+  return {catalog: cat, users, payments: pays, settings: {free: 5, kzt: 8.7, net: 5.9, plans: {series: {title: 'Весь сериал', price: 114}, week: {title: 'Все сериалы — 7 дней', price: 229, days: 7}, month: {title: 'Все сериалы — месяц', price: 574, days: 30}}, top: ['prince','kod','nasl','ten','gorod','signal']}};
 }
 function stats(db) {
   const now = Date.now(), day = 864e5, paid = db.payments.filter(p => !p.refunded), sum = a => a.reduce((x, p) => x + p.amount, 0);
@@ -465,8 +466,8 @@ async function drawDash() {
   const s = await api('stats');
   const conv = s.users ? Math.round(s.buyers / s.users * 100) : 0;
   $('#kpis').innerHTML = [
-    ['Выручка за 7 дней', nf(s.revenue7) + ' ' + STAR, `сегодня ${nf(s.today)}`, 1],
-    ['Всего заработано', nf(s.revenue) + ' ' + STAR, `${nf(s.payments)} оплат`],
+    ['Выручка за 7 дней', nf(s.revenue7) + ' ' + STAR, `≈ ${nf(Math.round(s.revenue7 * (SET.net || 5.9) / 100) * 100)} ₸ на руки`, 1],
+    ['Всего заработано', nf(s.revenue) + ' ' + STAR, `≈ ${nf(Math.round(s.revenue * (SET.net || 5.9) / 100) * 100)} ₸ · ${nf(s.payments)} оплат`],
     ['Пользователи', nf(s.users), `+${nf(s.new7)} за неделю`, 0, 1],
     ['Конверсия в оплату', conv + '%', `${nf(s.buyers)} покупателей`],
     ['Активны за сутки', nf(s.active), 'открывали приложение'],
@@ -637,15 +638,26 @@ function drawPlans() {
    <div class="planc"><h3>Только этот сериал</h3><p>Открывает все серии одного сериала навсегда</p><div class="f"><div><label for="pS">Цена, Stars</label><input id="pS" type="number" min="1" inputmode="numeric" value="${P.series.price}"></div></div></div>
    <div class="planc"><h3>Все сериалы — неделя</h3><p>Безлимит на весь каталог</p><div class="f"><div><label for="pW">Цена, Stars</label><input id="pW" type="number" min="1" inputmode="numeric" value="${P.week.price}"></div><div><label for="pWd">Дней</label><input id="pWd" type="number" min="1" inputmode="numeric" value="${P.week.days}"></div></div></div>
    <div class="planc"><h3>Все сериалы — месяц</h3><p>Самый выгодный для зрителя</p><div class="f"><div><label for="pM">Цена, Stars</label><input id="pM" type="number" min="1" inputmode="numeric" value="${P.month.price}"></div><div><label for="pMd">Дней</label><input id="pMd" type="number" min="1" inputmode="numeric" value="${P.month.days}"></div></div></div>
-   <div class="planc"><h3>Бесплатные серии</h3><p>Сколько серий каждого сериала доступно без оплаты</p><div class="f"><div><label for="pF">Серий бесплатно</label><input id="pF" type="number" min="0" inputmode="numeric" value="${SET.free}"></div></div></div>`;
+   <div class="planc"><h3>Бесплатные серии</h3><p>Сколько серий каждого сериала доступно без оплаты</p><div class="f"><div><label for="pF">Серий бесплатно</label><input id="pF" type="number" min="0" inputmode="numeric" value="${SET.free}"></div></div></div>
+   <div class="planc"><h3>Курс звезды</h3><p>Сколько тенге покупатель платит за 1 ⭐ в Telegram. Нужно, чтобы показывать цены в тенге.</p><div class="f"><div><label for="pK">1 ⭐ ≈ ₸</label><input id="pK" type="number" min="1" step="0.1" inputmode="decimal" value="${SET.kzt || 8.7}"></div><div><label for="pN">Вам на руки за 1 ⭐ ≈ ₸</label><input id="pN" type="number" min="1" step="0.1" inputmode="decimal" value="${SET.net || 5.9}"></div></div></div>`;
+  $$('#planCards .planc').forEach(c => { if (c.querySelector('#pS,#pW,#pM')) c.insertAdjacentHTML('beforeend', '<p class="kz"></p>') });
+  kzHints();
   TOPS = [...(SET.top || [])].filter(id => CAT.some(s => s.id === id));
   drawTop();
 }
+function kzHints() {
+  const k = +$('#pK').value || 8.7, n = +$('#pN').value || 5.9, r = v => Math.round(v / 10) * 10;
+  [['#pS', 0], ['#pW', '#pWd'], ['#pM', '#pMd']].forEach(([id, d]) => {
+    const st = +$(id).value || 0, days = d ? +$(d).value || 1 : 0, box = $(id).closest('.planc').querySelector('.kz');
+    box.innerHTML = `Покупатель платит <b>≈ ${nf(r(st * k))} ₸</b>${days ? ` (${nf(Math.round(st * k / days))} ₸/день)` : ''} · вам ≈ <b>${nf(r(st * n))} ₸</b>`;
+  });
+}
+$('#planCards').addEventListener('input', kzHints);
 function drawTop() { $('#toplist').innerHTML = CAT.filter(s => s.published !== false).map(s => { const i = TOPS.indexOf(s.id); return `<button data-top="${esc(s.id)}" class="${i >= 0 ? 'on' : ''}">${i >= 0 ? `<b>${i + 1}</b>` : ''}${esc(s.t)}</button>` }).join('') || '<p class="empty">Сначала опубликуйте сериалы</p>' }
 $('#toplist').onclick = e => { const b = e.target.closest('[data-top]'); if (!b) return; const id = b.dataset.top; TOPS = TOPS.includes(id) ? TOPS.filter(x => x !== id) : TOPS.length < 10 ? [...TOPS, id] : (toast('Максимум 10'), TOPS); drawTop() };
 $('#savePlans').onclick = async () => {
   const n = id => Math.max(1, Math.round(+$(id).value || 0));
-  const s = {free: Math.max(0, Math.round(+$('#pF').value || 0)), top: TOPS, plans: {series: {...SET.plans.series, price: n('#pS')}, week: {...SET.plans.week, price: n('#pW'), days: n('#pWd')}, month: {...SET.plans.month, price: n('#pM'), days: n('#pMd')}}};
+  const s = {free: Math.max(0, Math.round(+$('#pF').value || 0)), kzt: +$('#pK').value || 8.7, net: +$('#pN').value || 5.9, top: TOPS, plans: {series: {...SET.plans.series, price: n('#pS')}, week: {...SET.plans.week, price: n('#pW'), days: n('#pWd')}, month: {...SET.plans.month, price: n('#pM'), days: n('#pMd')}}};
   try { await api('settings', {method: 'PUT', body: {settings: s}}); Object.assign(SET, s); toast('Тарифы сохранены — уже в приложении') } catch(e) { toast(e.message) }
 };
 

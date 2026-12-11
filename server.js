@@ -26,10 +26,12 @@ const DB_FILE = path.join(DATA, 'db.json');
 const DEFAULT = {
   settings: {
     free: 5,
-    plans: {
-      series: { title: 'Весь сериал', price: 99 },
-      week: { title: 'Все сериалы — 7 дней', price: 249, days: 7 },
-      month: { title: 'Все сериалы — месяц', price: 699, days: 30 }
+    kzt: 8.7,      // ≈ тенге, которые покупатель платит за 1 ⭐ (подсказки в приложении)
+    net: 5.9,      // ≈ тенге, которые вы получаете за 1 ⭐ после комиссий
+    plans: {      // ≈ 990 ₸ / 1 990 ₸ / 4 990 ₸ — в 2–4 раза дешевле мировых приложений микродрам
+      series: { title: 'Весь сериал', price: 114 },
+      week: { title: 'Все сериалы — 7 дней', price: 229, days: 7 },
+      month: { title: 'Все сериалы — месяц', price: 574, days: 30 }
     },
     top: []
   },
@@ -151,7 +153,7 @@ http.createServer(async (req, res) => {
     // публичный каталог для Mini App
     if (p === '/api/catalog') {
       const catalog = db.catalog.filter(s => s.published !== false).map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
-      return json(res, 200, { catalog, plans: db.settings.plans, free: db.settings.free, top: db.settings.top });
+      return json(res, 200, { catalog, plans: db.settings.plans, free: db.settings.free, top: db.settings.top, kzt: db.settings.kzt || 8.7 });
     }
 
     // Mini App: кто я и что куплено

@@ -114,7 +114,7 @@ h3 small{font-size:13px;color:var(--mute);font-weight:600}
   <div class="row" id="top"></div>
   <h3 id="gTitle">Все сериалы <small id="gCount"></small></h3>
   <div class="grid" id="grid"></div>
-  <button class="promo" data-pay="vip"><div><b>Все сериалы без ограничений</b><small>Неделя или месяц — смотрите всё подряд</small></div><span class="go">от <span id="promoP"></span> ⭐</span></button>
+  <button class="promo" data-pay="vip"><div><b>Все сериалы без ограничений</b><small>Неделя или месяц — смотрите всё подряд</small></div><span class="go">от <span id="promoP"></span></span></button>
   <h3>Новинки</h3>
   <div class="row" id="fresh"></div>
   <p class="note">Каталог — пример для демонстрации</p>
@@ -282,10 +282,12 @@ const BOT_APP = 'https://t.me/your_bot/app'; // ссылка на Mini App (дл
 const SUPPORT = 'https://t.me/your_support';  // поддержка
 let FREE = 5;                       // бесплатных серий в каждом сериале
 let PLANS = {                       // три тарифа, цены в Telegram Stars
-  series: {name: 'Только этот сериал', sub: 'Все серии навсегда', price: 99},
-  week:   {name: 'Все сериалы — 7 дней', sub: 'Безлимит на неделю', price: 249, days: 7, badge: 'Популярный'},
-  month:  {name: 'Все сериалы — месяц', sub: 'Безлимит на 30 дней', price: 699, days: 30, badge: 'Выгоднее на 35%', b2: 1}
+  series: {name: 'Только этот сериал', sub: 'Все серии навсегда', price: 114},
+  week:   {name: 'Все сериалы — 7 дней', sub: 'Безлимит на неделю', price: 229, days: 7, badge: 'Популярный'},
+  month:  {name: 'Все сериалы — месяц', sub: 'Безлимит на 30 дней', price: 574, days: 30, b2: 1}
 };
+let KZT = 8.7;                         // ≈ тенге за 1 ⭐ для покупателя (меняется в админке)
+const tg_ = n => '≈ ' + (Math.round(n * KZT / 10) * 10).toLocaleString('ru-RU') + ' ₸';
 /* Каталог. m — рисунок постера. video — ссылки на .mp4 (9:16) по сериям; пусто = демо-заставка */
 let CATALOG = [
  {id:'kod', t:'Код любви', g:'Мелодрама', m:'love', n:40, c:['#ff4d6d','#3a0ca3'], d:'Программистка создаёт ИИ-двойника идеального парня — и он сбегает из ноутбука в реальный мир.', likes:'1,2 млн', hot:1, video:[]},
@@ -376,7 +378,7 @@ function renderHome() {
   $('#fresh').innerHTML = CATALOG.filter(s => s.fresh).map(card).join('');
   const cont = Object.keys(st.seen).sort((a, b) => st.seen[b] - st.seen[a]).map(byId).filter(Boolean);
   $('#contWrap').innerHTML = cont.length ? `<h3>Продолжить просмотр</h3><div class="row">${cont.map(contCard).join('')}</div>` : '';
-  $('#promoP').textContent = PLANS.week.price;
+  $('#promoP').textContent = tg_(PLANS.week.price).replace('≈ ', '');
   $('#vipTxt').textContent = isVip() ? 'Безлимит' : 'Подписка';
   $('#vipBadge').classList.toggle('vip', isVip());
 }
@@ -457,7 +459,7 @@ function fill(i) {
   el.className = 'ep' + (ok ? '' : ' locked');
   el.innerHTML = art(cur) + (ok
     ? (v ? `<video src="${esc(v)}" playsinline webkit-playsinline preload="metadata"></video>` : `<div class="cap">Серия ${i + 1}<br><small>демо-заставка</small></div>`) + `<div class="pz">${PLAY}</div>`
-    : `<div class="lock"><div class="lk"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><b>Серия ${i + 1}</b><p>Что будет дальше? Откройте продолжение</p><button class="cta" data-unlock>Открыть от ${PLANS.series.price} ${STAR}</button></div>`);
+    : `<div class="lock"><div class="lk"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><b>Серия ${i + 1}</b><p>Что будет дальше? Откройте продолжение</p><button class="cta" data-unlock>Открыть от ${PLANS.series.price} ${STAR} <small style="font-weight:600;opacity:.8">${tg_(PLANS.series.price)}</small></button></div>`);
 }
 const vid = () => slide(idx) && slide(idx).querySelector('video');
 function stopAll() { cancelAnimationFrame(raf); playing = false; $$('#feed video').forEach(v => v.pause()) }
@@ -568,7 +570,7 @@ function showPay(s, i) {
 }
 function drawPlans() {
   const keys = paySeries ? ['series', 'week', 'month'] : ['week', 'month'];
-  $('#plans').innerHTML = keys.map(k => { const p = PLANS[k]; const perDay = p.days ? `≈ ${Math.round(p.price / p.days)} ⭐ в день` : `${paySeries.n} серий`; return `<button class="plan ${k === plan ? 'on' : ''}" data-plan="${k}">${p.badge ? `<span class="badge ${p.b2 ? 'b2' : ''}">${p.badge}</span>` : ''}<span class="rd"></span><div><b>${k === 'series' ? esc(`Только «${paySeries.t}»`) : p.name}</b><small>${p.sub}</small></div><span class="pr"><b>${p.price} ${STAR}</b><small>${perDay}</small></span></button>` }).join('');
+  $('#plans').innerHTML = keys.map(k => { const p = PLANS[k]; const perDay = tg_(p.price) + (p.days ? ` · ${Math.round(p.price * KZT / p.days)} ₸/день` : ''); if (k === 'month') { const save = Math.round((1 - (PLANS.month.price / PLANS.month.days) / (PLANS.week.price / PLANS.week.days)) * 100); p.badge = save > 5 ? `Выгоднее на ${save}%` : '' } return `<button class="plan ${k === plan ? 'on' : ''}" data-plan="${k}">${p.badge ? `<span class="badge ${p.b2 ? 'b2' : ''}">${p.badge}</span>` : ''}<span class="rd"></span><div><b>${k === 'series' ? esc(`Только «${paySeries.t}»`) : p.name}</b><small>${p.sub}</small></div><span class="pr"><b>${p.price} ${STAR}</b><small>${perDay}</small></span></button>` }).join('');
   $('#payBtn').innerHTML = `Оплатить ${PLANS[plan].price} ${STAR.replace('class="star"', 'class="star" style="width:18px;height:18px"')}`;
 }
 $('#plans').onclick = e => { const b = e.target.closest('[data-plan]'); if (b) { plan = b.dataset.plan; haptic(); drawPlans() } };
@@ -606,7 +608,7 @@ async function init() {
     if (Array.isArray(j.catalog)) {
       SRV = true;
       CATALOG = j.catalog.map(s => ({likes: '', video: [], g: 'Сериал', d: '', ...s, n: (s.video || []).length || s.n || 0})).filter(s => s.n > 0);
-      FREE = j.free ?? FREE;
+      FREE = j.free ?? FREE; KZT = j.kzt || KZT;
       Object.keys(PLANS).forEach(k => { if (j.plans && j.plans[k]) Object.assign(PLANS[k], {price: j.plans[k].price, days: j.plans[k].days}) });
       TOP = (j.top && j.top.length ? j.top : CATALOG.map(s => s.id)).filter(byId).slice(0, 10);
       hot.splice(0, hot.length, ...(CATALOG.filter(s => s.hot).length ? CATALOG.filter(s => s.hot) : CATALOG.slice(0, 3)));
