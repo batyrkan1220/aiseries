@@ -1,0 +1,253 @@
+// ИИ Сериалы — сервер: Mini App, админ-панель, оплата Telegram Stars, загрузка видео.
+// Node.js 18+, без зависимостей.
+//
+// Запуск:
+//   BOT_TOKEN=123:ABC ADMIN_PASSWORD=секрет PUBLIC_URL=https://ваш-домен node server.js
+// При запуске сервер сам ставит вебхук бота на PUBLIC_URL/webhook.
+//   Mini App:  PUBLIC_URL/         (эту ссылку указать в @BotFather → /newapp)
+//   Админка:   PUBLIC_URL/admin
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const TOKEN = process.env.BOT_TOKEN || '';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/$/, '');
+const PORT = process.env.PORT || 3000;
+const DIR = __dirname;
+const DATA = process.env.DATA_DIR || path.join(DIR, 'data');
+const UPLOADS = path.join(DATA, 'uploads');
+fs.mkdirSync(UPLOADS, { recursive: true });
+
+/* ---------- хранилище (JSON-файл; для большой нагрузки замените на БД) ---------- */
+const DB_FILE = path.join(DATA, 'db.json');
+const DEFAULT = {
+  settings: {
+    free: 5,
+    plans: {
+      series: { title: 'Весь сериал', price: 99 },
+      week: { title: 'Все сериалы — 7 дней', price: 249, days: 7 },
+      month: { title: 'Все сериалы — месяц', price: 699, days: 30 }
+    },
+    top: []
+  },
+  catalog: [],     // {id,t,g,d,m,c:[a,b],poster,video:[],n,hot,fresh,published,likes,created}
+  users: {},       // id -> {id,first_name,username,first,last,bought:[],vip}
+  payments: []     // {id,user,plan,series,amount,date,refunded}
+};
+let db = DEFAULT;
+try { db = Object.assign({}, DEFAULT, JSON.parse(fs.readFileSync(DB_FILE))); } catch (e) {}
+let saveT;
+const saveDb = () => { clearTimeout(saveT); saveT = setTimeout(() => fs.writeFile(DB_FILE + '.tmp', JSON.stringify(db), () => fs.rename(DB_FILE + '.tmp', DB_FILE, () => {})), 300); };
+
+const tg = (method, body) => fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+}).then(r => r.json()).catch(e => ({ ok: false, description: String(e) }));
+
+/* ---------- проверка initData из Telegram ---------- */
+function userFrom(initData) {
+  const p = new URLSearchParams(initData || '');
+  const hash = p.get('hash'); p.delete('hash');
+  const data = [...p.entries()].sort().map(([k, v]) => `${k}=${v}`).join('\n');
+  const secret = crypto.createHmac('sha256', 'WebAppData').update(TOKEN).digest();
+  const check = crypto.createHmac('sha256', secret).update(data).digest('hex');
+  if (!hash || check !== hash) return null;
+  if (Date.now() / 1000 - Number(p.get('auth_date') || 0) > 86400) return null;
+  try { return JSON.parse(p.get('user')); } catch (e) { return null; }
+}
+function touchUser(u) {
+  const rec = db.users[u.id] || (db.users[u.id] = { id: u.id, first: Date.now(), bought: [], vip: 0 });
+  rec.first_name = u.first_name || rec.first_name || '';
+  rec.username = u.username || rec.username || '';
+  rec.last = Date.now();
+  saveDb();
+  return rec;
+}
+const isAdmin = req => {
+  const h = (req.headers.authorization || '').replace(/^Bearer /, '');
+  if (!ADMIN_PASSWORD || !h) return false;
+  const a = Buffer.from(h), b = Buffer.from(ADMIN_PASSWORD);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
+/* ---------- ответы ---------- */
+const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+function sendFile(req, res, file) {
+  fs.stat(file, (err, s) => {
+    if (err || !s.isFile()) return json(res, 404, { error: 'not found' });
+    const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
+    const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+    if (range) { // видео отдаём кусками — нужно для iPhone и перемотки
+      const start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], s.size - 1) : s.size - 1;
+      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${s.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+      return fs.createReadStream(file, { start, end }).pipe(res);
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': s.size, 'Accept-Ranges': 'bytes', 'Cache-Control': type.startsWith('text/html') ? 'no-cache' : 'public, max-age=604800' });
+    fs.createReadStream(file).pipe(res);
+  });
+}
+const readBody = req => new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 2e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
+
+/* ---------- статистика для админки ---------- */
+function stats() {
+  const now = Date.now(), day = 864e5, paid = db.payments.filter(p => !p.refunded);
+  const sum = (arr) => arr.reduce((a, p) => a + p.amount, 0);
+  const days = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(now - (13 - i) * day); d.setHours(0, 0, 0, 0);
+    const from = d.getTime(), to = from + day;
+    return { date: from, stars: sum(paid.filter(p => p.date >= from && p.date < to)) };
+  });
+  const users = Object.values(db.users);
+  const byPlan = {}; paid.forEach(p => byPlan[p.plan] = (byPlan[p.plan] || 0) + p.amount);
+  const bySeries = {}; paid.filter(p => p.series).forEach(p => bySeries[p.series] = (bySeries[p.series] || 0) + p.amount);
+  return {
+    revenue: sum(paid), revenue7: sum(paid.filter(p => p.date > now - 7 * day)), today: days[13].stars,
+    payments: paid.length, users: users.length, new7: users.filter(u => u.first > now - 7 * day).length,
+    active: users.filter(u => u.last > now - day).length, subs: users.filter(u => u.vip > now).length,
+    buyers: new Set(paid.map(p => p.user)).size, days, byPlan, bySeries
+  };
+}
+
+/* ---------- маршруты ---------- */
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  const p = url.pathname;
+  try {
+    // страницы
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) return sendFile(req, res, path.join(DIR, 'index.html'));
+    if (req.method === 'GET' && (p === '/admin' || p === '/admin.html')) return sendFile(req, res, path.join(DIR, 'admin.html'));
+    if (req.method === 'GET' && p.startsWith('/uploads/')) return sendFile(req, res, path.join(UPLOADS, path.basename(decodeURIComponent(p))));
+
+    // публичный каталог для Mini App
+    if (p === '/api/catalog') {
+      const catalog = db.catalog.filter(s => s.published !== false).map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
+      return json(res, 200, { catalog, plans: db.settings.plans, free: db.settings.free, top: db.settings.top });
+    }
+
+    // Mini App: кто я и что куплено
+    if (p === '/api/access' && req.method === 'POST') {
+      const j = await readBody(req), u = userFrom(j.initData);
+      if (!u) return json(res, 403, { error: 'bad initData' });
+      const rec = touchUser(u);
+      return json(res, 200, { bought: rec.bought, vip: rec.vip });
+    }
+
+    // Mini App: создать счёт в Stars
+    if (p === '/api/invoice' && req.method === 'POST') {
+      const j = await readBody(req), u = userFrom(j.initData);
+      if (!u) return json(res, 403, { error: 'bad initData' });
+      const plan = db.settings.plans[j.plan] ? j.plan : null;
+      if (!plan) return json(res, 400, { error: 'bad plan' });
+      const s = plan === 'series' ? db.catalog.find(x => x.id === j.seriesId) : null;
+      if (plan === 'series' && !s) return json(res, 400, { error: 'no series' });
+      const P = db.settings.plans[plan];
+      const r = await tg('createInvoiceLink', {
+        title: s ? `«${s.t}» целиком` : P.title,
+        description: s ? `Все серии сериала «${s.t}» навсегда` : `Безлимит на все сериалы — ${P.days} дн.`,
+        payload: JSON.stringify({ u: u.id, plan, s: s ? s.id : null }),
+        currency: 'XTR', prices: [{ label: P.title, amount: P.price }]
+      });
+      return json(res, r.ok ? 200 : 500, { link: r.result, error: r.description });
+    }
+
+    // вебхук бота
+    if (p === '/webhook' && req.method === 'POST') {
+      const j = await readBody(req);
+      if (j.pre_checkout_query) await tg('answerPreCheckoutQuery', { pre_checkout_query_id: j.pre_checkout_query.id, ok: true });
+      const m = j.message;
+      if (m && m.from) touchUser(m.from);
+      if (m && m.successful_payment) {
+        const sp = m.successful_payment, pl = JSON.parse(sp.invoice_payload);
+        const rec = db.users[pl.u] || touchUser(m.from);
+        const P = db.settings.plans[pl.plan];
+        if (P && P.days) rec.vip = Math.max(Date.now(), rec.vip || 0) + P.days * 864e5;
+        else if (pl.s && !rec.bought.includes(pl.s)) rec.bought.push(pl.s);
+        db.payments.unshift({ id: sp.telegram_payment_charge_id, user: pl.u, plan: pl.plan, series: pl.s, amount: sp.total_amount, date: Date.now() });
+        saveDb();
+      }
+      if (m && m.text && m.text.startsWith('/start')) {
+        await tg('sendMessage', {
+          chat_id: m.chat.id,
+          text: 'Короткие ИИ-сериалы прямо в Telegram. Первые серии — бесплатно!',
+          reply_markup: { inline_keyboard: [[{ text: '▶️ Смотреть', web_app: { url: PUBLIC_URL + '/' } }]] }
+        });
+      }
+      return json(res, 200, { ok: true });
+    }
+
+    /* ---------- админка ---------- */
+    if (p.startsWith('/api/admin/')) {
+      if (!isAdmin(req)) return json(res, 401, { error: 'Неверный пароль' });
+      const a = p.slice(11);
+
+      if (a === 'login') return json(res, 200, { ok: true });
+      if (a === 'stats') return json(res, 200, stats());
+      if (a === 'catalog' && req.method === 'GET') return json(res, 200, { catalog: db.catalog, settings: db.settings });
+      if (a === 'catalog' && req.method === 'PUT') {
+        const j = await readBody(req);
+        if (!Array.isArray(j.catalog)) return json(res, 400, { error: 'bad catalog' });
+        db.catalog = j.catalog.map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
+        saveDb(); return json(res, 200, { ok: true });
+      }
+      if (a === 'settings' && req.method === 'PUT') {
+        const j = await readBody(req);
+        db.settings = Object.assign(db.settings, j.settings || {});
+        saveDb(); return json(res, 200, { ok: true });
+      }
+      if (a === 'upload' && req.method === 'PUT') { // тело запроса = сам файл
+        const ext = (path.extname(url.searchParams.get('name') || '') || '.mp4').toLowerCase();
+        if (!TYPES[ext] || ext === '.html') return json(res, 400, { error: 'Только видео или картинки' });
+        const name = Date.now().toString(36) + crypto.randomBytes(4).toString('hex') + ext;
+        const out = fs.createWriteStream(path.join(UPLOADS, name));
+        req.pipe(out);
+        out.on('finish', () => json(res, 200, { url: '/uploads/' + name }));
+        out.on('error', e => json(res, 500, { error: String(e) }));
+        return;
+      }
+      if (a === 'users') {
+        const spent = {}; db.payments.filter(x => !x.refunded).forEach(x => spent[x.user] = (spent[x.user] || 0) + x.amount);
+        return json(res, 200, { users: Object.values(db.users).map(u => ({ ...u, spent: spent[u.id] || 0 })).sort((x, y) => y.last - x.last) });
+      }
+      if (a === 'payments') return json(res, 200, { payments: db.payments.map(x => ({ ...x, name: (db.users[x.user] || {}).first_name || '', username: (db.users[x.user] || {}).username || '' })) });
+      if (a === 'grant' && req.method === 'POST') { // выдать доступ вручную
+        const j = await readBody(req), u = db.users[j.user];
+        if (!u) return json(res, 404, { error: 'Нет такого пользователя' });
+        if (j.days) u.vip = Math.max(Date.now(), u.vip || 0) + j.days * 864e5;
+        if (j.series && !u.bought.includes(j.series)) u.bought.push(j.series);
+        if (j.revoke) { u.vip = 0; u.bought = []; }
+        saveDb(); return json(res, 200, { ok: true, user: u });
+      }
+      if (a === 'refund' && req.method === 'POST') {
+        const j = await readBody(req), pay = db.payments.find(x => x.id === j.id);
+        if (!pay || pay.refunded) return json(res, 400, { error: 'Платёж не найден или уже возвращён' });
+        const r = await tg('refundStarPayment', { user_id: pay.user, telegram_payment_charge_id: pay.id });
+        if (!r.ok) return json(res, 500, { error: r.description });
+        pay.refunded = Date.now();
+        const u = db.users[pay.user];
+        if (u) { const P = db.settings.plans[pay.plan]; if (P && P.days) u.vip = Math.max(0, u.vip - P.days * 864e5); else u.bought = u.bought.filter(x => x !== pay.series); }
+        saveDb(); return json(res, 200, { ok: true });
+      }
+      if (a === 'broadcast' && req.method === 'POST') { // рассылка всем пользователям
+        const j = await readBody(req); if (!j.text) return json(res, 400, { error: 'Пустой текст' });
+        const ids = Object.keys(db.users); let sent = 0;
+        for (const id of ids) {
+          const r = await tg('sendMessage', { chat_id: id, text: j.text, reply_markup: j.button ? { inline_keyboard: [[{ text: j.button, web_app: { url: PUBLIC_URL + '/' + (j.series ? '?s=' + j.series : '') } }]] } : undefined });
+          if (r.ok) sent++;
+          await new Promise(ok => setTimeout(ok, 40)); // лимит Telegram ~30 сообщений/сек
+        }
+        return json(res, 200, { sent, total: ids.length });
+      }
+      return json(res, 404, { error: 'unknown' });
+    }
+    json(res, 404, { error: 'not found' });
+  } catch (e) { console.error(e); json(res, 500, { error: 'server error' }); }
+}).listen(PORT, async () => {
+  console.log('Сервер на порту ' + PORT);
+  if (!ADMIN_PASSWORD) console.warn('ВНИМАНИЕ: задайте ADMIN_PASSWORD, иначе вход в админку невозможен');
+  if (TOKEN && PUBLIC_URL) {
+    const r = await tg('setWebhook', { url: PUBLIC_URL + '/webhook', allowed_updates: ['message', 'pre_checkout_query'] });
+    console.log('Вебхук:', r.ok ? 'установлен' : r.description);
+  }
+});

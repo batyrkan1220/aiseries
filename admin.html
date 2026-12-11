@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Админ-панель ИИ Сериалы</title>
+<meta name="claude:search" content="Админ-панель на русском для Telegram Mini App с ИИ-сериалами. Обзор выручки в Telegram Stars, управление каталогом сериалов и загрузка серий, три тарифа, список оплат с возвратом, пользователи с выдачей доступа и рассылка в боте. Тёмная панель управления, адаптирована под телефон.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0a0f;--card:#16141b;--card2:#201d27;--line:#2b2833;--ink:#fff;--mute:#9e98a8;--acc:#ff3d5a;--acc2:#ff7a45;--gold:#ffc83d;--ok:#20b26b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:0 12px;height:44px;font-size:16px;width:100%}
+textarea{height:auto;min-height:110px;padding:10px 12px;resize:vertical}
+label{display:block;font-size:13px;font-weight:700;color:var(--mute);margin:0 0 6px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.star{width:13px;height:13px;fill:var(--gold);vertical-align:-1px;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 18px;border-radius:12px;font-weight:800;background:var(--card2);white-space:nowrap}
+.btn.p{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.btn.s{height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn.d{color:#ff8a9b}
+.btn:disabled{opacity:.5}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#login{min-height:100dvh;display:grid;place-items:center;padding:24px;background:radial-gradient(60% 50% at 50% 0,#3a0d1f,transparent)}
+#login form{width:min(380px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.logo i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-style:normal;font-size:13px}
+#login h1{font-size:26px;margin:22px 0 4px;letter-spacing:-.02em}
+#login p{color:var(--mute);margin:0 0 20px}
+#login .btn{width:100%;margin-top:14px}
+#lerr{color:#ff8a9b;font-size:14px;margin:10px 0 0;min-height:1em}
+</style>
+<section id="login" hidden>
+  <form id="lform">
+    <div class="logo"><i>ИИ</i>Сериалы</div>
+    <h1>Вход в админку</h1>
+    <p>Пароль задаётся в ADMIN_PASSWORD на сервере</p>
+    <label for="pw">Пароль</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button class="btn p" type="submit">Войти</button>
+    <p id="lerr"></p>
+  </form>
+</section>
+
+<style>
+#app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100dvh}
+aside{position:sticky;top:0;height:100dvh;border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px;background:#0e0d13}
+aside .logo{padding:0 8px 20px}
+.nav{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border-radius:10px;font-weight:700;color:var(--mute);width:100%;text-align:left}
+.nav:hover{background:var(--card)}
+.nav.on{background:var(--card2);color:#fff}
+.nav.on svg{color:var(--acc)}
+aside .sp{flex:1}
+.wrap{padding:24px clamp(16px,3vw,36px) 60px;max-width:1240px;width:100%}
+.head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+.head h1{font-size:clamp(24px,4vw,32px);margin:0;flex:1;letter-spacing:-.02em;line-height:1.1}
+.demo{background:#3b2a07;color:#ffe3a0;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:18px}
+@media(max-width:860px){
+ #app{grid-template-columns:minmax(0,1fr)}
+ aside{position:sticky;top:0;z-index:5;height:auto;flex-direction:row;overflow-x:auto;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px;border:0;border-bottom:1px solid var(--line);gap:4px;scrollbar-width:none}
+ aside::-webkit-scrollbar{display:none}
+ aside .logo,aside .sp{display:none}
+ .nav{flex:none;width:auto;height:40px;padding:0 12px;gap:6px;font-size:14px}
+ .nav svg{width:18px;height:18px}
+ .wrap{padding-top:18px}
+}
+</style>
+<div id="app" hidden>
+<aside>
+  <div class="logo"><i>ИИ</i>Сериалы</div>
+  <button class="nav on" data-v="dash"><svg class="i" viewBox="0 0 24 24"><path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/></svg>Обзор</button>
+  <button class="nav" data-v="series"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Сериалы</button>
+  <button class="nav" data-v="plans"><svg class="i" viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg>Тарифы</button>
+  <button class="nav" data-v="pays"><svg class="i" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Оплаты</button>
+  <button class="nav" data-v="users"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5"/></svg>Пользователи</button>
+  <button class="nav" data-v="mail"><svg class="i" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Рассылка</button>
+  <div class="sp"></div>
+  <button class="nav" id="logout"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Выйти</button>
+</aside>
+<div class="wrap">
+  <div class="demo" id="demoNote" hidden>Демо-режим: показаны примерные данные, изменения не сохраняются. На вашем сервере здесь будут настоящие оплаты и пользователи.</div>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.kpi small{color:var(--mute);font-weight:700;font-size:13px}
+.kpi b{display:flex;align-items:center;gap:6px;font-size:clamp(24px,3.4vw,32px);letter-spacing:-.02em;line-height:1.2;margin-top:4px}
+.kpi b .star{width:20px;height:20px}
+.kpi em{font-style:normal;font-size:13px;color:var(--mute)}
+.kpi em.up{color:#4ad991}
+.kpi.big{background:linear-gradient(135deg,#3a0d1f,#1a0c12);border-color:#4a1426}
+.panels{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+@media(max-width:900px){.panels{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.panel h2{font-size:17px;margin:0 0 14px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.panel h2 small{color:var(--mute);font-size:13px;font-weight:600}
+.chart{display:flex;align-items:flex-end;gap:6px;height:190px;padding-top:20px}
+.chart div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+.chart i{display:block;width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:linear-gradient(var(--acc),#8f1f35);position:relative;min-height:2px}
+.chart i.t{background:linear-gradient(var(--gold),#9a6c0c)}
+.chart i span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:var(--mute);padding-bottom:3px;white-space:nowrap}
+.chart small{font-size:11px;color:var(--mute)}
+@media(max-width:560px){.chart i span{display:none}.chart div:nth-child(odd) small{visibility:hidden}}
+.bars .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;margin-bottom:12px;font-size:14px;font-weight:700}
+.bars .r span{color:var(--mute);font-weight:600}
+.bars .r .tr{grid-column:1/-1;height:8px;border-radius:4px;background:var(--card2)}
+.bars .r .tr i{display:block;height:100%;border-radius:4px;background:var(--acc)}
+.feedl .r{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.feedl .r:first-child{border:0}
+.feedl .r div{flex:1}
+.feedl small{color:var(--mute);display:block;font-size:12px}
+.ava{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none;background:linear-gradient(135deg,#5a2a6a,#2a1a3a)}
+</style>
+<section id="v-dash">
+  <div class="head"><h1 id="dashTitle">Обзор</h1><button class="btn s" id="refresh"><svg class="i" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Обновить</button></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="panels">
+    <div class="panel"><h2>Выручка за 14 дней <small id="ch14"></small></h2><div class="chart" id="chart"></div></div>
+    <div class="panel"><h2>По тарифам</h2><div class="bars" id="byPlan"></div></div>
+    <div class="panel"><h2>Сериалы, которые покупают</h2><div class="bars" id="bySeries"></div></div>
+    <div class="panel"><h2>Последние оплаты</h2><div class="feedl" id="lastPays"></div></div>
+  </div>
+</section>
+
+<style>
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.tools input{flex:1 1 220px;width:auto}
+.tools select{width:auto;flex:none}
+.slist{display:grid;gap:10px}
+.srow{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px}
+.thumb{width:64px;aspect-ratio:3/4;border-radius:9px;overflow:hidden;position:relative;background:var(--card2)}
+.thumb>*{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.srow b{font-size:16px;display:block}
+.srow .m{color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.pills{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.pill{font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--card2);color:var(--mute)}
+.pill.on{background:rgba(32,178,107,.18);color:#4ad991}
+.pill.hot{background:rgba(255,61,90,.18);color:#ff8a9b}
+.pill.new{background:rgba(255,200,61,.15);color:var(--gold)}
+.srow .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:560px){.srow{grid-template-columns:56px minmax(0,1fr)}.thumb{width:56px}.srow .acts{grid-column:1/-1;justify-content:stretch}.srow .acts .btn{flex:1}}
+.sw{position:relative;width:44px;height:26px;border-radius:13px;background:var(--line);flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.sw.on{background:var(--ok)}
+.sw.on::after{left:21px}
+</style>
+<section id="v-series" hidden>
+  <div class="head"><h1>Сериалы</h1><button class="btn p" id="addSeries"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый сериал</button></div>
+  <div class="tools"><input id="sq" type="search" placeholder="Поиск по названию"><select id="sf"><option value="">Все</option><option value="pub">Опубликованные</option><option value="draft">Черновики</option></select></div>
+  <div class="slist" id="slist"></div>
+</section>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:700px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.planc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+.planc h3{margin:0 0 4px;font-size:17px}
+.planc p{margin:0 0 14px;color:var(--mute);font-size:14px}
+.planc .f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.planc .f>div:only-child{grid-column:1/-1}
+.toplist{display:flex;flex-wrap:wrap;gap:8px}
+.toplist button{height:38px;padding:0 12px;border-radius:19px;background:var(--card2);font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.toplist button.on{background:#fff;color:#000}
+.toplist button b{width:20px;height:20px;border-radius:50%;background:var(--acc);color:#fff;font-size:11px;display:grid;place-items:center}
+.savebar{position:sticky;bottom:12px;display:flex;justify-content:flex-end;margin-top:16px}
+</style>
+<section id="v-plans" hidden>
+  <div class="head"><h1>Тарифы и витрина</h1></div>
+  <div class="grid2" id="planCards"></div>
+  <div class="panel" style="margin-top:14px"><h2>Топ-10 на главной <small>нажимайте по порядку, от 1 до 10</small></h2><div class="toplist" id="toplist"></div></div>
+  <div class="savebar"><button class="btn p" id="savePlans">Сохранить</button></div>
+</section>
+
+<style>
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-size:12px;font-weight:700;padding:12px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border:0}
+td small{display:block;color:var(--mute);font-size:12px}
+td.n{white-space:nowrap;font-weight:800}
+.st{font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.st.ok{background:rgba(32,178,107,.18);color:#4ad991}
+.st.rf{background:var(--card2);color:var(--mute)}
+.st.vip{background:rgba(255,200,61,.15);color:var(--gold)}
+.sum{display:flex;gap:18px;flex-wrap:wrap;color:var(--mute);font-size:14px;margin:0 0 12px}
+.sum b{color:#fff}
+.more{display:block;margin:14px auto 0}
+@media(max-width:700px){
+ .tbl{background:none;border:0}
+ table,tbody,tr,td{display:block}
+ thead{display:none}
+ tr{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;padding:8px 4px}
+ td{border:0;padding:5px 12px 5px 8.5em;position:relative;min-height:30px}
+ td::before{content:attr(data-l);position:absolute;left:12px;top:6px;width:7.5em;color:var(--mute);font-size:12px;font-weight:700}
+ td:empty{display:none}
+}
+</style>
+<section id="v-pays" hidden>
+  <div class="head"><h1>Оплаты</h1><button class="btn s" id="csv"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Копировать CSV</button></div>
+  <div class="tools"><input id="pq" type="search" placeholder="Имя, @username или ID"><select id="pf"><option value="">Все тарифы</option><option value="series">Сериал</option><option value="week">7 дней</option><option value="month">Месяц</option><option value="ref">Возвраты</option></select></div>
+  <p class="sum" id="psum"></p>
+  <div class="tbl"><table><thead><tr><th>Дата</th><th>Пользователь</th><th>Тариф</th><th>Сумма</th><th>Статус</th><th></th></tr></thead><tbody id="ptb"></tbody></table></div>
+  <button class="btn s more" id="pmore" hidden>Показать ещё</button>
+</section>
+
+<section id="v-users" hidden>
+  <div class="head"><h1>Пользователи</h1></div>
+  <div class="tools"><input id="uq" type="search" placeholder="Имя, @username или ID"><select id="uf"><option value="">Все</option><option value="vip">С подпиской</option><option value="buy">Покупатели</option><option value="free">Без покупок</option></select></div>
+  <p class="sum" id="usum"></p>
+  <div class="tbl"><table><thead><tr><th>Пользователь</th><th>Пришёл</th><th>Был</th><th>Доступ</th><th>Потратил</th><th></th></tr></thead><tbody id="utb"></tbody></table></div>
+  <button class="btn s more" id="umore" hidden>Показать ещё</button>
+</section>
+
+<style>
+.mailg{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:800px){.mailg{grid-template-columns:minmax(0,1fr)}}
+.mailg .panel>div{margin-bottom:14px}
+.phone{background:#0e1621;border-radius:20px;padding:18px;min-height:260px;display:flex;flex-direction:column;justify-content:flex-end}
+.bub{background:#182533;border-radius:14px 14px 14px 4px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;max-width:92%}
+.bub small{display:block;text-align:right;color:#6d7f8f;font-size:11px;margin-top:4px}
+.kb{margin-top:6px;max-width:92%;background:#1e2c3a;border-radius:10px;text-align:center;padding:9px;font-weight:700;font-size:14px}
+</style>
+<section id="v-mail" hidden>
+  <div class="head"><h1>Рассылка</h1></div>
+  <div class="mailg">
+    <div class="panel">
+      <div><label for="mt">Текст сообщения</label><textarea id="mt" maxlength="4000">Новый сериал уже в боте! Первые серии — бесплатно.</textarea></div>
+      <div><label for="mb">Кнопка (пусто — без кнопки)</label><input id="mb" value="▶️ Смотреть"></div>
+      <div><label for="ms">Кнопка открывает</label><select id="ms"></select></div>
+      <button class="btn p" id="send" style="width:100%"><svg class="i" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg><span id="sendTxt">Отправить</span></button>
+    </div>
+    <div><label>Так увидит пользователь</label><div class="phone"><div class="bub" id="pv"></div><div class="kb" id="pvb"></div></div></div>
+  </div>
+</section>
+</div>
+</div>
+
+<style>
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:700px){.veil{align-items:center;padding:24px}}
+.modal{background:var(--card);border:1px solid var(--line);width:min(720px,100%);max-height:92dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{border-radius:20px}}
+.modal.sm{width:min(440px,100%)}
+.mh{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.mh h2{flex:1;margin:0;font-size:21px;letter-spacing:-.01em}
+.x{width:40px;height:40px;border-radius:50%;background:var(--card2);display:grid;place-items:center}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.fg .w{grid-column:1/-1}
+@media(max-width:560px){.fg{grid-template-columns:minmax(0,1fr)}}
+.pvw{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;margin-bottom:12px}
+.pvw .thumb{width:120px;border-radius:12px}
+.chk{display:flex;flex-wrap:wrap;gap:16px;margin:4px 0 16px}
+.chk button{display:flex;align-items:center;gap:10px;font-weight:700;min-height:40px}
+.motifs{display:flex;flex-wrap:wrap;gap:6px}
+.motifs button{height:34px;padding:0 10px;border-radius:9px;background:var(--card2);font-size:13px;font-weight:700}
+.motifs button.on{background:#fff;color:#000}
+.colors{display:flex;gap:8px;align-items:center;margin-top:8px}
+.colors input{width:48px;height:36px;padding:2px;border-radius:9px}
+.eph{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0 10px}
+.eph h3{flex:1;margin:0;font-size:17px}
+.eplist{display:grid;gap:6px;max-height:340px;overflow-y:auto;padding-right:2px}
+.eprow{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;background:var(--card2);border-radius:10px;padding:6px 6px 6px 10px;font-size:14px}
+.eprow b{font-size:13px;color:var(--mute)}
+.eprow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.eprow .acts{display:flex;gap:2px}
+.eprow .acts button{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;color:var(--mute)}
+.eprow .acts button:hover{background:var(--line);color:#fff}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;color:var(--mute);font-size:14px;margin-top:10px}
+.drop.over{border-color:var(--acc);color:#fff}
+.upbar{height:6px;border-radius:3px;background:var(--card2);margin-top:10px;overflow:hidden}
+.upbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.mf{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.mf .sp{flex:1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,200%);background:#fff;color:#000;font-weight:700;padding:11px 16px;border-radius:12px;z-index:40;transition:.3s;font-size:14px;max-width:90%}
+.toast.show{transform:translate(-50%,0)}
+.empty{color:var(--mute);padding:30px;text-align:center}
+</style>
+<div class="veil" id="veil" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf = n => Number(n || 0).toLocaleString('ru-RU');
+const STAR = '<svg class="star" viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg>';
+const dt = t => new Date(t).toLocaleString('ru-RU', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+const dd = t => new Date(t).toLocaleDateString('ru-RU', {day: 'numeric', month: 'short'});
+const ago = t => { const m = (Date.now() - t) / 6e4; return m < 2 ? 'только что' : m < 60 ? Math.round(m) + ' мин назад' : m < 1440 ? Math.round(m / 60) + ' ч назад' : Math.round(m / 1440) + ' дн назад' };
+const PLAN_N = {series: 'Сериал', week: '7 дней', month: 'Месяц'};
+const MOTIFS = {love: 'Любовь', desert: 'Пустыня', ice: 'Корона', space: 'Космос', office: 'Офис', city: 'Город', time: 'Время', cat: 'Кот', star: 'Сцена'};
+let tok = '', DEMO = false, D = null;
+
+/* ---------- API (сервер или демо) ---------- */
+async function api(path, opt = {}) {
+  if (DEMO) return mock(path, opt);
+  const r = await fetch('api/admin/' + path, {method: opt.method || 'GET', headers: {Authorization: 'Bearer ' + tok, ...(opt.body ? {'Content-Type': 'application/json'} : {})}, body: opt.body ? JSON.stringify(opt.body) : opt.raw});
+  const j = await r.json().catch(() => ({error: 'Сервер недоступен'}));
+  if (r.status === 401) { logout(); throw new Error('Войдите снова') }
+  if (!r.ok) throw new Error(j.error || 'Ошибка');
+  return j;
+}
+function upload(file, onp) {
+  if (DEMO) return new Promise(ok => { let p = 0; const t = setInterval(() => { p += .25; onp(Math.min(p, 1)); if (p >= 1) { clearInterval(t); ok({url: URL.createObjectURL(file)}) } }, 120) });
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('PUT', 'api/admin/upload?name=' + encodeURIComponent(file.name));
+    x.setRequestHeader('Authorization', 'Bearer ' + tok);
+    x.upload.onprogress = e => e.lengthComputable && onp(e.loaded / e.total);
+    x.onload = () => { try { const j = JSON.parse(x.responseText); x.status < 300 ? ok(j) : no(new Error(j.error)) } catch(e) { no(e) } };
+    x.onerror = () => no(new Error('Ошибка загрузки'));
+    x.send(file);
+  });
+}
+
+/* ---------- демо-данные ---------- */
+function makeDemo() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const now = Date.now(), day = 864e5;
+  const cat = [
+    ['kod','Код любви','Мелодрама','love',['#ff4d6d','#3a0ca3'],40,1,0],['nasl','Наследница пустыни','Драма','desert',['#f4a261','#6a040f'],52,1,0],
+    ['prince','Ледяной принц','Фэнтези','ice',['#a5d8ff','#4c1d95'],60,1,0],['signal','Последний сигнал','Фантастика','space',['#00b4d8','#03045e'],30,0,0],
+    ['ten','Тень директора','Триллер','office',['#8d99ae','#14110f'],45,0,1],['gorod','Город без сна','Детектив','city',['#ffd166','#1b263b'],36,0,1],
+    ['kot','Кот-миллионер','Комедия','cat',['#ffb703','#9d0208'],28,0,1]
+  ].map(([id,t,g,m,c,n,hot,fresh], i) => ({id, t, g, m, c, n, hot: !!hot, fresh: !!fresh, published: i !== 6, d: 'Описание сериала — пример.', likes: '', video: Array.from({length: n}, (_, k) => `/uploads/${id}-${k + 1}.mp4`), created: now - (30 - i * 3) * day}));
+  const names = ['Айгерім','Дамир','Алина','Арман','Мадина','Ерлан','Асель','Тимур','Дана','Нурлан','Камила','Руслан','Аружан','Санжар','Жанна','Олжас','Виктория','Артём','Динара','Бекзат'];
+  const users = {};
+  for (let i = 0; i < 46; i++) { const id = 500000000 + Math.floor(rnd() * 4e8); const first = now - rnd() * 20 * day; users[id] = {id, first_name: names[i % names.length], username: rnd() > .3 ? names[i % names.length].toLowerCase().replace(/[^a-zа-я]/g, '') + Math.floor(rnd() * 99) : '', first, last: first + rnd() * (now - first), bought: [], vip: 0} }
+  const ids = Object.keys(users), pays = [], P = {series: 99, week: 249, month: 699};
+  for (let i = 0; i < 74; i++) {
+    const u = users[ids[Math.floor(rnd() * ids.length)]], r = rnd(), plan = r < .55 ? 'series' : r < .87 ? 'week' : 'month';
+    const s = plan === 'series' ? cat[Math.floor(rnd() * 6)].id : null, date = now - Math.pow(rnd(), 1.4) * 14 * day;
+    pays.push({id: 'demo_' + i, user: u.id, plan, series: s, amount: P[plan], date, refunded: rnd() < .04 ? date + day : 0});
+    if (plan === 'series') { if (!u.bought.includes(s)) u.bought.push(s) } else u.vip = Math.max(u.vip, date + (plan === 'week' ? 7 : 30) * day);
+  }
+  pays.sort((a, b) => b.date - a.date);
+  return {catalog: cat, users, payments: pays, settings: {free: 5, plans: {series: {title: 'Весь сериал', price: 99}, week: {title: 'Все сериалы — 7 дней', price: 249, days: 7}, month: {title: 'Все сериалы — месяц', price: 699, days: 30}}, top: ['prince','kod','nasl','ten','gorod','signal']}};
+}
+function stats(db) {
+  const now = Date.now(), day = 864e5, paid = db.payments.filter(p => !p.refunded), sum = a => a.reduce((x, p) => x + p.amount, 0);
+  const days = Array.from({length: 14}, (_, i) => { const d = new Date(now - (13 - i) * day); d.setHours(0, 0, 0, 0); const f = d.getTime(); return {date: f, stars: sum(paid.filter(p => p.date >= f && p.date < f + day))} });
+  const users = Object.values(db.users), byPlan = {}, bySeries = {};
+  paid.forEach(p => { byPlan[p.plan] = (byPlan[p.plan] || 0) + p.amount; if (p.series) bySeries[p.series] = (bySeries[p.series] || 0) + p.amount });
+  return {revenue: sum(paid), revenue7: sum(paid.filter(p => p.date > now - 7 * day)), today: days[13].stars, payments: paid.length, users: users.length, new7: users.filter(u => u.first > now - 7 * day).length, active: users.filter(u => u.last > now - day).length, subs: users.filter(u => u.vip > now).length, buyers: new Set(paid.map(p => p.user)).size, days, byPlan, bySeries};
+}
+async function mock(path, opt) {
+  await new Promise(r => setTimeout(r, 150));
+  const b = opt.body || {};
+  if (path === 'stats') return stats(D);
+  if (path === 'catalog' && opt.method === 'PUT') { D.catalog = b.catalog; return {ok: true} }
+  if (path === 'catalog') return {catalog: D.catalog, settings: D.settings};
+  if (path === 'settings') { Object.assign(D.settings, b.settings); return {ok: true} }
+  if (path === 'users') { const sp = {}; D.payments.filter(p => !p.refunded).forEach(p => sp[p.user] = (sp[p.user] || 0) + p.amount); return {users: Object.values(D.users).map(u => ({...u, spent: sp[u.id] || 0})).sort((a, b) => b.last - a.last)} }
+  if (path === 'payments') return {payments: D.payments.map(p => ({...p, name: D.users[p.user].first_name, username: D.users[p.user].username}))};
+  if (path === 'grant') { const u = D.users[b.user]; if (b.days) u.vip = Math.max(Date.now(), u.vip) + b.days * 864e5; if (b.series && !u.bought.includes(b.series)) u.bought.push(b.series); if (b.revoke) { u.vip = 0; u.bought = [] } return {ok: true} }
+  if (path === 'refund') { const p = D.payments.find(x => x.id === b.id); p.refunded = Date.now(); return {ok: true} }
+  if (path === 'broadcast') return {sent: Object.keys(D.users).length - 2, total: Object.keys(D.users).length};
+  return {};
+}
+
+/* ---------- вход ---------- */
+async function start() {
+  let server = false;
+  try { const r = await fetch('api/catalog', {cache: 'no-store'}); await r.json(); server = r.ok } catch(e) {}
+  if (!server) { DEMO = true; D = makeDemo(); $('#demoNote').hidden = false; $('#logout').hidden = true; return enter() }
+  try { tok = sessionStorage.getItem('adm') || '' } catch(e) {}
+  if (tok) { try { await api('login'); return enter() } catch(e) {} }
+  $('#login').hidden = false; $('#pw').focus();
+}
+$('#lform').addEventListener('submit', async e => {
+  e.preventDefault(); tok = $('#pw').value; $('#lerr').textContent = '';
+  try { await api('login'); try { sessionStorage.setItem('adm', tok) } catch(e) {} enter() } catch(err) { $('#lerr').textContent = err.message }
+});
+function logout() { tok = ''; try { sessionStorage.removeItem('adm') } catch(e) {} $('#app').hidden = true; $('#login').hidden = false }
+$('#logout').onclick = logout;
+let CAT = [], SET = null;
+async function enter() {
+  $('#login').hidden = true; $('#app').hidden = false;
+  const c = await api('catalog'); CAT = c.catalog; SET = c.settings;
+  go(location.hash.slice(1) || 'dash');
+}
+
+/* ---------- навигация ---------- */
+const VIEWS = {dash: drawDash, series: drawSeries, plans: drawPlans, pays: drawPays, users: drawUsers, mail: drawMail};
+function go(v) {
+  if (!VIEWS[v]) v = 'dash';
+  $$('.nav[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  Object.keys(VIEWS).forEach(k => $('#v-' + k).hidden = k !== v);
+  if (location.hash.slice(1) !== v) history.replaceState(null, '', '#' + v);
+  VIEWS[v](); scrollTo(0, 0);
+}
+$$('.nav[data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
+addEventListener('hashchange', () => !$('#app').hidden && go(location.hash.slice(1)));
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2600) }
+const sName = id => (CAT.find(s => s.id === id) || {t: id}).t;
+
+/* ---------- постер ---------- */
+let uid = 0;
+const fig = (x, y, r, f, o) => `<g fill="${f}" opacity="${o||1}"><circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x-2.3*r} ${y+5*r}C${x-2.3*r} ${y+2*r} ${x-1.3*r} ${y+1.15*r} ${x} ${y+1.15*r}C${x+1.3*r} ${y+1.15*r} ${x+2.3*r} ${y+2*r} ${x+2.3*r} ${y+5*r}Z"/></g>`;
+const MOT = {
+  love: (a, b) => `<circle cx="150" cy="150" r="70" fill="#fff" opacity=".18"/>${fig(108,210,30,b)}${fig(196,200,33,b,.92)}`,
+  desert: (a, b) => `<circle cx="150" cy="150" r="58" fill="#ffe8a3" opacity=".75"/><path d="M0 330Q120 290 300 320V400H0Z" fill="${b}"/>${fig(150,238,22,'#1a0503')}`,
+  ice: (a, b) => `<path d="M120 120l10-26 20 18 20-18 10 26z" fill="#fff" opacity=".9"/>${fig(150,176,34,b)}`,
+  space: (a, b) => `<circle cx="200" cy="120" r="54" fill="${a}"/><ellipse cx="200" cy="122" rx="92" ry="16" fill="none" stroke="#fff" stroke-width="3" opacity=".55" transform="rotate(-18 200 122)"/>${fig(110,262,18,'#000',.85)}`,
+  office: (a, b) => `${fig(150,200,32,'#0a0a0a')}<rect x="132" y="192" width="36" height="7" fill="${a}"/>`,
+  city: (a, b) => `<circle cx="215" cy="95" r="36" fill="${a}" opacity=".9"/><path d="M0 400V260h40v-40h40v80h50v-110h40v60h50v-30h40v50h40v130z" fill="${b}"/>${fig(110,250,20,'#000')}`,
+  time: (a, b) => `<circle cx="150" cy="140" r="78" fill="none" stroke="#fff" stroke-width="5" opacity=".5"/>${fig(150,238,28,b)}`,
+  cat: (a, b) => `<g fill="${b}"><path d="M104 168l6-52 34 34zM196 168l-6-52-34 34z"/><ellipse cx="150" cy="190" rx="56" ry="48"/><ellipse cx="150" cy="320" rx="82" ry="96"/></g>`,
+  star: (a, b) => `<path d="M150 0L60 400H240Z" fill="#fff" opacity=".14"/>${fig(150,196,30,b)}`
+};
+function art(s) {
+  if (s.poster) return `<img src="${esc(s.poster)}" alt="">`;
+  const [a, b] = s.c || ['#ff3d5a', '#1b1921'], g = 'p' + (uid++);
+  return `<svg viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${g}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${esc(a)}"/><stop offset="1" stop-color="${esc(b)}"/></linearGradient></defs><rect width="300" height="400" fill="url(#${g})"/>${(MOT[s.m] || MOT.love)(esc(a), esc(b))}</svg>`;
+}
+
+/* ---------- обзор ---------- */
+async function drawDash() {
+  const s = await api('stats');
+  const conv = s.users ? Math.round(s.buyers / s.users * 100) : 0;
+  $('#kpis').innerHTML = [
+    ['Выручка за 7 дней', nf(s.revenue7) + ' ' + STAR, `сегодня ${nf(s.today)}`, 1],
+    ['Всего заработано', nf(s.revenue) + ' ' + STAR, `${nf(s.payments)} оплат`],
+    ['Пользователи', nf(s.users), `+${nf(s.new7)} за неделю`, 0, 1],
+    ['Конверсия в оплату', conv + '%', `${nf(s.buyers)} покупателей`],
+    ['Активны за сутки', nf(s.active), 'открывали приложение'],
+    ['Подписки сейчас', nf(s.subs), 'неделя или месяц'],
+    ['Средний чек', nf(s.payments ? Math.round(s.revenue / s.payments) : 0) + ' ' + STAR, 'за одну оплату'],
+    ['Сериалов в каталоге', nf(CAT.filter(x => x.published !== false).length), `${nf(CAT.length)} всего`]
+  ].map(([l, v, e, big, up]) => `<div class="kpi ${big ? 'big' : ''}"><small>${l}</small><b>${v}</b><em class="${up ? 'up' : ''}">${e}</em></div>`).join('');
+  const mx = Math.max(1, ...s.days.map(d => d.stars));
+  $('#ch14').innerHTML = nf(s.days.reduce((a, d) => a + d.stars, 0)) + ' ' + STAR;
+  $('#chart').innerHTML = s.days.map((d, i) => `<div><i class="${i === 13 ? 't' : ''}" style="height:${d.stars / mx * 100}%"><span>${d.stars ? nf(d.stars) : ''}</span></i><small>${new Date(d.date).getDate()}</small></div>`).join('');
+  const bars = (obj, name) => { const e = Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, 6), m = Math.max(1, ...e.map(x => x[1])); return e.length ? e.map(([k, v]) => `<div class="r">${esc(name(k))}<span>${nf(v)} ${STAR}</span><div class="tr"><i style="width:${v / m * 100}%"></i></div></div>`).join('') : '<p class="empty">Пока нет оплат</p>' };
+  $('#byPlan').innerHTML = bars(s.byPlan, k => PLAN_N[k] || k);
+  $('#bySeries').innerHTML = bars(s.bySeries, sName);
+  const p = (await api('payments')).payments.slice(0, 7);
+  $('#lastPays').innerHTML = p.length ? p.map(x => `<div class="r"><span class="ava">${esc((x.name || '?')[0])}</span><div>${esc(x.name || x.user)}<small>${PLAN_N[x.plan] || ''}${x.series ? ' · ' + esc(sName(x.series)) : ''} · ${ago(x.date)}</small></div><b>${x.refunded ? '<s>' + nf(x.amount) + '</s>' : '+' + nf(x.amount)} ${STAR}</b></div>`).join('') : '<p class="empty">Пока нет оплат</p>';
+}
+$('#refresh').onclick = () => drawDash().then(() => toast('Обновлено'));
+
+/* ---------- сериалы ---------- */
+async function drawSeries() {
+  const q = $('#sq').value.trim().toLowerCase(), f = $('#sf').value;
+  const st = (await api('stats')).bySeries;
+  const list = CAT.filter(s => (!q || (s.t + ' ' + s.g).toLowerCase().includes(q)) && (!f || (f === 'pub') === (s.published !== false)));
+  $('#slist').innerHTML = list.length ? list.map(s => `<div class="srow"><div class="thumb">${art(s)}</div><div><b>${esc(s.t)}</b><div class="m"><span>${esc(s.g)}</span><span>${(s.video || []).length} серий</span><span>${nf(st[s.id] || 0)} ${STAR}</span></div><div class="pills"><span class="pill ${s.published !== false ? 'on' : ''}">${s.published !== false ? 'Опубликован' : 'Черновик'}</span>${s.hot ? '<span class="pill hot">Хит</span>' : ''}${s.fresh ? '<span class="pill new">Новинка</span>' : ''}</div></div><div class="acts"><button class="btn s" data-pub="${esc(s.id)}">${s.published !== false ? 'Скрыть' : 'Опубликовать'}</button><button class="btn s p" data-edit="${esc(s.id)}">Изменить</button></div></div>`).join('') : `<div class="empty">${CAT.length ? 'Ничего не найдено' : 'Каталог пуст. Нажмите «Новый сериал», чтобы добавить первый.'}</div>`;
+}
+$('#sq').oninput = drawSeries; $('#sf').onchange = drawSeries;
+const saveCat = () => api('catalog', {method: 'PUT', body: {catalog: CAT}});
+$('#slist').onclick = async e => {
+  const p = e.target.closest('[data-pub]'), ed = e.target.closest('[data-edit]');
+  if (p) { const s = CAT.find(x => x.id === p.dataset.pub); s.published = s.published === false; await saveCat(); toast(s.published ? 'Сериал опубликован' : 'Сериал скрыт'); drawSeries() }
+  if (ed) editSeries(CAT.find(x => x.id === ed.dataset.edit));
+};
+$('#addSeries').onclick = () => editSeries(null);
+
+function modal(html, sm) { $('#modal').className = 'modal' + (sm ? ' sm' : ''); $('#modal').innerHTML = html; $('#veil').hidden = false; document.body.style.overflow = 'hidden' }
+function closeModal() { $('#veil').hidden = true; document.body.style.overflow = '' }
+$('#veil').addEventListener('click', e => { if (e.target === $('#veil') || e.target.closest('[data-close]')) closeModal() });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#veil').hidden) closeModal() });
+function ask(title, text, okTxt, danger) {
+  return new Promise(ok => {
+    modal(`<div class="mh"><h2>${esc(title)}</h2></div><p style="color:var(--mute);margin:0">${esc(text)}</p><div class="mf"><button class="btn" data-close id="aNo">Отмена</button><button class="btn ${danger ? 'd' : 'p'}" id="aYes">${esc(okTxt)}</button></div>`, 1);
+    $('#aYes').onclick = () => { closeModal(); ok(true) }; $('#aNo').onclick = () => ok(false);
+  });
+}
+
+let E = null;
+function editSeries(s) {
+  E = s ? JSON.parse(JSON.stringify(s)) : {id: '', t: '', g: '', d: '', m: 'love', c: ['#ff4d6d', '#3a0ca3'], poster: '', video: [], hot: false, fresh: true, published: false, created: Date.now(), _new: 1};
+  const genres = [...new Set(CAT.map(x => x.g).filter(Boolean))];
+  modal(`<div class="mh"><h2>${s ? 'Изменить сериал' : 'Новый сериал'}</h2><button class="x" data-close aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <div class="pvw"><div class="thumb" id="eThumb"></div><div>
+    <label>Постер</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="btn s" style="margin:0;color:#fff">Загрузить картинку<input type="file" accept="image/*" id="ePoster" hidden></label><button class="btn s" id="eNoPoster" ${E.poster ? '' : 'hidden'}>Убрать картинку</button></div>
+    <div id="eArtCtl" ${E.poster ? 'hidden' : ''}><div class="motifs" id="eMot">${Object.entries(MOTIFS).map(([k, v]) => `<button data-m="${k}" class="${E.m === k ? 'on' : ''}">${v}</button>`).join('')}</div><div class="colors"><input type="color" id="eC1" value="${esc(E.c[0])}" aria-label="Цвет 1"><input type="color" id="eC2" value="${esc(E.c[1])}" aria-label="Цвет 2"><small style="color:var(--mute)">цвета постера</small></div></div>
+  </div></div>
+  <div class="fg"><div><label for="eT">Название</label><input id="eT" value="${esc(E.t)}" maxlength="60"></div><div><label for="eG">Жанр</label><input id="eG" value="${esc(E.g)}" list="gl" maxlength="30"><datalist id="gl">${genres.map(g => `<option value="${esc(g)}">`).join('')}</datalist></div><div class="w"><label for="eD">Описание</label><textarea id="eD" maxlength="300" style="min-height:80px">${esc(E.d)}</textarea></div></div>
+  <div class="chk">${[['published', 'Опубликован'], ['hot', 'Хит (в баннере)'], ['fresh', 'Новинка']].map(([k, l]) => `<button data-flag="${k}"><span class="sw ${(k === 'published' ? E[k] !== false : E[k]) ? 'on' : ''}"></span>${l}</button>`).join('')}</div>
+  <div class="eph"><h3>Серии <small style="color:var(--mute);font-weight:600" id="eCnt"></small></h3><button class="btn s" id="eUrl">Добавить по ссылке</button><label class="btn s p" style="margin:0;color:#fff">Загрузить видео<input type="file" accept="video/*" multiple id="eVid" hidden></label></div>
+  <div class="eplist" id="eList"></div>
+  <div class="drop" id="eDrop">Перетащите сюда файлы серий (.mp4, вертикальные 9:16). Порядок — по имени файла: 01.mp4, 02.mp4…</div>
+  <div class="upbar" id="eUp" hidden><i></i></div>
+  <div class="mf">${s ? '<button class="btn d" id="eDel">Удалить сериал</button><span class="sp"></span>' : ''}<button class="btn" data-close>Отмена</button><button class="btn p" id="eSave">Сохранить</button></div>`);
+  const thumb = () => $('#eThumb').innerHTML = art(E);
+  const list = () => { $('#eCnt').textContent = E.video.length ? `· ${E.video.length}` : ''; $('#eList').innerHTML = E.video.length ? E.video.map((v, i) => `<div class="eprow"><b>${i + 1}</b><span title="${esc(v)}">${esc(decodeURIComponent(v.split('/').pop()))}</span><div class="acts"><button data-up="${i}" aria-label="Выше"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-dn="${i}" aria-label="Ниже"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-rm="${i}" aria-label="Удалить"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`).join('') : '<p class="empty" style="padding:14px">Серий пока нет</p>' };
+  thumb(); list();
+  $('#eMot').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; E.m = b.dataset.m; $$('#eMot button').forEach(x => x.classList.toggle('on', x === b)); thumb() };
+  $('#eC1').oninput = e => { E.c[0] = e.target.value; thumb() }; $('#eC2').oninput = e => { E.c[1] = e.target.value; thumb() };
+  $('#ePoster').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const r = await upload(f, () => {}); E.poster = r.url; thumb(); $('#eNoPoster').hidden = false; $('#eArtCtl').hidden = true } catch(err) { toast(err.message) } };
+  $('#eNoPoster').onclick = () => { E.poster = ''; thumb(); $('#eNoPoster').hidden = true; $('#eArtCtl').hidden = false };
+  $$('[data-flag]').forEach(b => b.onclick = () => { const k = b.dataset.flag; E[k] = k === 'published' ? E[k] === false : !E[k]; b.firstChild.classList.toggle('on', k === 'published' ? E[k] !== false : E[k]) });
+  $('#eList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = E.video;
+    if (b.dataset.rm != null) v.splice(+b.dataset.rm, 1);
+    if (b.dataset.up != null && +b.dataset.up > 0) { const i = +b.dataset.up; [v[i - 1], v[i]] = [v[i], v[i - 1]] }
+    if (b.dataset.dn != null && +b.dataset.dn < v.length - 1) { const i = +b.dataset.dn; [v[i + 1], v[i]] = [v[i], v[i + 1]] }
+    list() };
+  $('#eUrl').onclick = () => { const box = document.createElement('div'); box.className = 'eprow'; box.style.gridTemplateColumns = 'minmax(0,1fr) auto'; box.innerHTML = '<input placeholder="https://…/serija.mp4" style="height:36px"><button class="btn s p">Добавить</button>'; $('#eList').prepend(box); const inp = box.querySelector('input'); inp.focus(); box.querySelector('button').onclick = () => { const u = inp.value.trim(); if (/^https?:\/\/|^\//.test(u)) { E.video.push(u); list() } else toast('Нужна ссылка на видео') } };
+  const addFiles = async files => {
+    files = [...files].filter(f => f.type.startsWith('video/')).sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
+    if (!files.length) return;
+    const bar = $('#eUp'); bar.hidden = false; $('#eSave').disabled = true;
+    for (let i = 0; i < files.length; i++) {
+      $('#eDrop').textContent = `Загружаю ${i + 1} из ${files.length}: ${files[i].name}`;
+      try { const r = await upload(files[i], p => bar.firstChild.style.width = ((i + p) / files.length * 100) + '%'); E.video.push(r.url); list() } catch(err) { toast(files[i].name + ': ' + err.message) }
+    }
+    bar.hidden = true; $('#eSave').disabled = false; $('#eDrop').textContent = `Готово: загружено ${files.length}. Можно добавить ещё.`;
+  };
+  $('#eVid').onchange = e => addFiles(e.target.files);
+  const dz = $('#eDrop');
+  dz.ondragover = e => { e.preventDefault(); dz.classList.add('over') }; dz.ondragleave = () => dz.classList.remove('over');
+  dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); addFiles(e.dataTransfer.files) };
+  $('#eSave').onclick = async () => {
+    E.t = $('#eT').value.trim(); E.g = $('#eG').value.trim() || 'Сериал'; E.d = $('#eD').value.trim();
+    if (!E.t) { toast('Введите название'); $('#eT').focus(); return }
+    if (E.published !== false && !E.video.length) { toast('Добавьте хотя бы одну серию или сохраните как черновик'); return }
+    if (!E.id) { let base = translit(E.t) || 'serial', id = base, k = 2; while (CAT.some(x => x.id === id)) id = base + k++; E.id = id }
+    const isNew = E._new; delete E._new; E.n = E.video.length;
+    if (isNew) CAT.unshift(E); else CAT[CAT.findIndex(x => x.id === E.id)] = E;
+    try { await saveCat(); closeModal(); toast('Сохранено'); drawSeries() } catch(err) { toast(err.message) }
+  };
+  if (s) $('#eDel').onclick = async () => { if (await ask('Удалить сериал?', `«${s.t}» исчезнет из приложения. Купившие его сохранят запись в оплатах.`, 'Удалить', 1)) { CAT = CAT.filter(x => x.id !== s.id); SET.top = SET.top.filter(x => x !== s.id); await saveCat(); toast('Сериал удалён'); drawSeries() } else editSeries(s) };
+}
+function translit(t) { const m = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sh',ы:'y',э:'e',ю:'yu',я:'ya',ә:'a',ғ:'g',қ:'q',ң:'n',ө:'o',ұ:'u',ү:'u',һ:'h',і:'i'}; return t.toLowerCase().split('').map(c => m[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) }
+
+/* ---------- тарифы ---------- */
+let TOPS = [];
+function drawPlans() {
+  const P = SET.plans;
+  $('#planCards').innerHTML = `
+   <div class="planc"><h3>Только этот сериал</h3><p>Открывает все серии одного сериала навсегда</p><div class="f"><div><label for="pS">Цена, Stars</label><input id="pS" type="number" min="1" inputmode="numeric" value="${P.series.price}"></div></div></div>
+   <div class="planc"><h3>Все сериалы — неделя</h3><p>Безлимит на весь каталог</p><div class="f"><div><label for="pW">Цена, Stars</label><input id="pW" type="number" min="1" inputmode="numeric" value="${P.week.price}"></div><div><label for="pWd">Дней</label><input id="pWd" type="number" min="1" inputmode="numeric" value="${P.week.days}"></div></div></div>
+   <div class="planc"><h3>Все сериалы — месяц</h3><p>Самый выгодный для зрителя</p><div class="f"><div><label for="pM">Цена, Stars</label><input id="pM" type="number" min="1" inputmode="numeric" value="${P.month.price}"></div><div><label for="pMd">Дней</label><input id="pMd" type="number" min="1" inputmode="numeric" value="${P.month.days}"></div></div></div>
+   <div class="planc"><h3>Бесплатные серии</h3><p>Сколько серий каждого сериала доступно без оплаты</p><div class="f"><div><label for="pF">Серий бесплатно</label><input id="pF" type="number" min="0" inputmode="numeric" value="${SET.free}"></div></div></div>`;
+  TOPS = [...(SET.top || [])].filter(id => CAT.some(s => s.id === id));
+  drawTop();
+}
+function drawTop() { $('#toplist').innerHTML = CAT.filter(s => s.published !== false).map(s => { const i = TOPS.indexOf(s.id); return `<button data-top="${esc(s.id)}" class="${i >= 0 ? 'on' : ''}">${i >= 0 ? `<b>${i + 1}</b>` : ''}${esc(s.t)}</button>` }).join('') || '<p class="empty">Сначала опубликуйте сериалы</p>' }
+$('#toplist').onclick = e => { const b = e.target.closest('[data-top]'); if (!b) return; const id = b.dataset.top; TOPS = TOPS.includes(id) ? TOPS.filter(x => x !== id) : TOPS.length < 10 ? [...TOPS, id] : (toast('Максимум 10'), TOPS); drawTop() };
+$('#savePlans').onclick = async () => {
+  const n = id => Math.max(1, Math.round(+$(id).value || 0));
+  const s = {free: Math.max(0, Math.round(+$('#pF').value || 0)), top: TOPS, plans: {series: {...SET.plans.series, price: n('#pS')}, week: {...SET.plans.week, price: n('#pW'), days: n('#pWd')}, month: {...SET.plans.month, price: n('#pM'), days: n('#pMd')}}};
+  try { await api('settings', {method: 'PUT', body: {settings: s}}); Object.assign(SET, s); toast('Тарифы сохранены — уже в приложении') } catch(e) { toast(e.message) }
+};
+
+/* ---------- оплаты ---------- */
+let PAYS = [], pLim = 50;
+async function drawPays() { PAYS = (await api('payments')).payments; pLim = 50; renderPays() }
+function payRows() {
+  const q = $('#pq').value.trim().toLowerCase().replace('@', ''), f = $('#pf').value;
+  return PAYS.filter(p => (!q || (p.name + ' ' + p.username + ' ' + p.user).toLowerCase().includes(q)) && (!f || (f === 'ref' ? p.refunded : p.plan === f && !p.refunded)));
+}
+function renderPays() {
+  const r = payRows(), ok = r.filter(p => !p.refunded);
+  $('#psum').innerHTML = `Найдено: <b>${nf(r.length)}</b> · Сумма: <b>${nf(ok.reduce((a, p) => a + p.amount, 0))} ⭐</b> · Возвратов: <b>${nf(r.length - ok.length)}</b>`;
+  $('#ptb').innerHTML = r.slice(0, pLim).map(p => `<tr><td data-l="Дата">${dt(p.date)}</td><td data-l="Пользователь">${esc(p.name || '—')}<small>${p.username ? '@' + esc(p.username) : 'ID ' + esc(p.user)}</small></td><td data-l="Тариф">${PLAN_N[p.plan] || esc(p.plan)}${p.series ? `<small>${esc(sName(p.series))}</small>` : ''}</td><td data-l="Сумма" class="n">${nf(p.amount)} ${STAR}</td><td data-l="Статус">${p.refunded ? '<span class="st rf">Возврат</span>' : '<span class="st ok">Оплачено</span>'}</td><td>${p.refunded ? '' : `<button class="btn s d" data-ref="${esc(p.id)}">Вернуть</button>`}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Оплат пока нет</td></tr>';
+  $('#pmore').hidden = r.length <= pLim;
+}
+$('#pq').oninput = renderPays; $('#pf').onchange = renderPays;
+$('#pmore').onclick = () => { pLim += 50; renderPays() };
+$('#ptb').onclick = async e => {
+  const b = e.target.closest('[data-ref]'); if (!b) return;
+  const p = PAYS.find(x => x.id === b.dataset.ref);
+  if (!await ask('Вернуть оплату?', `${nf(p.amount)} Stars вернутся пользователю ${p.name || p.user}, доступ по этой оплате будет снят.`, 'Вернуть', 1)) return;
+  try { await api('refund', {method: 'POST', body: {id: p.id}}); toast('Возврат выполнен'); drawPays() } catch(err) { toast(err.message) }
+};
+$('#csv').onclick = async () => {
+  const rows = [['Дата', 'ID', 'Имя', 'Username', 'Тариф', 'Сериал', 'Stars', 'Статус'], ...payRows().map(p => [new Date(p.date).toISOString(), p.user, p.name, p.username, PLAN_N[p.plan], p.series ? sName(p.series) : '', p.amount, p.refunded ? 'возврат' : 'оплачено'])];
+  const csv = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+  try { await navigator.clipboard.writeText(csv); toast('CSV скопирован — вставьте в Excel или Google Таблицы') } catch(e) { toast('Не удалось скопировать') }
+};
+
+/* ---------- пользователи ---------- */
+let USERS = [], uLim = 50;
+async function drawUsers() { USERS = (await api('users')).users; uLim = 50; renderUsers() }
+function renderUsers() {
+  const q = $('#uq').value.trim().toLowerCase().replace('@', ''), f = $('#uf').value, now = Date.now();
+  const r = USERS.filter(u => (!q || (u.first_name + ' ' + u.username + ' ' + u.id).toLowerCase().includes(q)) && (!f || (f === 'vip' ? u.vip > now : f === 'buy' ? u.spent > 0 : !u.spent)));
+  $('#usum').innerHTML = `Всего: <b>${nf(USERS.length)}</b> · С подпиской: <b>${nf(USERS.filter(u => u.vip > now).length)}</b> · Платили: <b>${nf(USERS.filter(u => u.spent).length)}</b>`;
+  $('#utb').innerHTML = r.slice(0, uLim).map(u => `<tr><td data-l="Пользователь">${esc(u.first_name || '—')}<small>${u.username ? '@' + esc(u.username) + ' · ' : ''}ID ${esc(u.id)}</small></td><td data-l="Пришёл">${dd(u.first)}</td><td data-l="Был">${ago(u.last)}</td><td data-l="Доступ">${u.vip > now ? `<span class="st vip">Безлимит до ${dd(u.vip)}</span>` : ''}${u.bought.length ? `<small>${u.bought.map(sName).map(esc).join(', ')}</small>` : (u.vip > now ? '' : '<small>бесплатные серии</small>')}</td><td data-l="Потратил" class="n">${nf(u.spent)} ${STAR}</td><td><button class="btn s" data-acc="${esc(u.id)}">Доступ</button></td></tr>`).join('') || '<tr><td colspan="6" class="empty">Пользователей пока нет</td></tr>';
+  $('#umore').hidden = r.length <= uLim;
+}
+$('#uq').oninput = renderUsers; $('#uf').onchange = renderUsers;
+$('#umore').onclick = () => { uLim += 50; renderUsers() };
+$('#utb').onclick = e => {
+  const b = e.target.closest('[data-acc]'); if (!b) return;
+  const u = USERS.find(x => String(x.id) === b.dataset.acc);
+  modal(`<div class="mh"><h2>Доступ: ${esc(u.first_name || u.id)}</h2><button class="x" data-close aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+   <p style="color:var(--mute);margin:0 0 14px">Например, в подарок или если оплата прошла, а доступ не открылся.</p>
+   <div style="display:grid;gap:8px"><button class="btn" data-g='{"days":${SET.plans.week.days}}'>Безлимит на ${SET.plans.week.days} дней</button><button class="btn" data-g='{"days":${SET.plans.month.days}}'>Безлимит на ${SET.plans.month.days} дней</button>
+   <div style="display:flex;gap:8px"><select id="gS">${CAT.map(s => `<option value="${esc(s.id)}">${esc(s.t)}</option>`).join('')}</select><button class="btn" id="gSb">Открыть сериал</button></div>
+   <button class="btn d" data-g='{"revoke":1}'>Забрать весь доступ</button></div>`, 1);
+  const grant = async body => { try { await api('grant', {method: 'POST', body: {user: u.id, ...body}}); closeModal(); toast(body.revoke ? 'Доступ снят' : 'Доступ выдан'); drawUsers() } catch(err) { toast(err.message) } };
+  $$('[data-g]').forEach(x => x.onclick = () => grant(JSON.parse(x.dataset.g)));
+  $('#gSb').onclick = () => grant({series: $('#gS').value});
+};
+
+/* ---------- рассылка ---------- */
+function drawMail() {
+  $('#ms').innerHTML = '<option value="">Главная приложения</option>' + CAT.filter(s => s.published !== false).map(s => `<option value="${esc(s.id)}">Сериал: ${esc(s.t)}</option>`).join('');
+  pv();
+}
+function pv() { $('#pv').innerHTML = esc($('#mt').value || '…') + `<small>${new Date().toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'})}</small>`; $('#pvb').textContent = $('#mb').value; $('#pvb').hidden = !$('#mb').value.trim() }
+$('#mt').oninput = pv; $('#mb').oninput = pv;
+$('#send').onclick = async () => {
+  const text = $('#mt').value.trim(); if (!text) { toast('Напишите текст'); return }
+  const n = DEMO ? Object.keys(D.users).length : (await api('stats')).users;
+  if (!await ask('Отправить рассылку?', `Сообщение получат ${nf(n)} пользователей бота. Отменить отправку будет нельзя.`, 'Отправить')) return;
+  $('#send').disabled = true; $('#sendTxt').textContent = 'Отправляю…';
+  try { const r = await api('broadcast', {method: 'POST', body: {text, button: $('#mb').value.trim(), series: $('#ms').value}}); toast(`Доставлено ${nf(r.sent)} из ${nf(r.total)}`) } catch(e) { toast(e.message) }
+  $('#send').disabled = false; $('#sendTxt').textContent = 'Отправить';
+};
+
+start();
+}
+</script>
+</body>
+</html>

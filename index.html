@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0f">
+<title>ИИ Сериалы</title>
+<meta name="claude:search" content="Telegram Mini App на русском для продажи коротких вертикальных ИИ-сериалов. Каталог с постерами, топ-10, поиском и жанрами, вертикальный плеер с перелистыванием серий, первые серии бесплатно, затем три тарифа через Telegram Stars: один сериал, 7 дней или месяц на всё. Тёмный дизайн в стиле приложений микродрам вроде ReelShort и DramaBox, адаптирован под телефон.">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0a0f;--card:#18161e;--card2:#221f2a;--line:#2b2833;--ink:#fff;--mute:#9e98a8;--acc:#ff3d5a;--acc2:#ff7a45;--gold:#ffc83d;--w:520px;
+--top:calc(max(env(safe-area-inset-top),var(--tg-safe-area-inset-top,0px)) + var(--tg-content-safe-area-inset-top,0px));--bot:max(env(safe-area-inset-bottom),var(--tg-safe-area-inset-bottom,0px))}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Manrope,system-ui,-apple-system,sans-serif;overflow-x:clip;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.star{width:14px;height:14px;fill:var(--gold);vertical-align:-2px;flex:none}
+.app{max-width:var(--w);margin:0 auto;min-height:100dvh;position:relative}
+.fix{position:fixed;left:0;right:0;margin:0 auto;max-width:var(--w)}
+@media(min-width:700px){html{background:#050408}body{background:radial-gradient(60% 50% at 50% 0,#2a0d1a,transparent) #050408}.app{background:var(--bg);box-shadow:0 0 0 1px var(--line)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+header{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:8px;padding:calc(var(--top) + 8px) 16px 10px;background:linear-gradient(var(--bg) 70%,transparent)}
+.logo{font-weight:800;font-size:21px;letter-spacing:-.03em;flex:1;display:flex;align-items:center;gap:8px}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-style:normal;font-size:13px}
+.hb{height:40px;min-width:40px;border-radius:20px;background:var(--card);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-weight:700;font-size:13px}
+.hb.vip{background:linear-gradient(135deg,#3a2a08,#2a1f06);color:var(--gold)}
+#sbar{display:flex;align-items:center;gap:8px;padding:0 16px 8px}
+#sbar input{flex:1;height:44px;border-radius:12px;border:0;background:var(--card);color:#fff;padding:0 14px;font:16px Manrope,sans-serif;-webkit-user-select:text;user-select:text}
+#sbar button{height:44px;padding:0 6px;color:var(--mute);font-weight:700}
+</style>
+<header>
+  <div class="logo"><i>ИИ</i>Сериалы</div>
+  <button class="hb" id="searchBtn" aria-label="Поиск"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
+  <button class="hb" id="vipBadge"><svg class="star" viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg><span id="vipTxt">Подписка</span></button>
+</header>
+<div id="sbar" hidden><input id="q" type="search" placeholder="Название или жанр" autocomplete="off" enterkeyhint="search"><button id="sClose">Отмена</button></div>
+
+<style>
+main{padding-bottom:calc(76px + var(--bot))}
+.hero{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px;scrollbar-width:none;scroll-padding:0 16px}
+.hero::-webkit-scrollbar,.row::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:start;position:relative;border-radius:20px;overflow:hidden;height:clamp(340px,62vw + 140px,480px)}
+.slide .art{object-fit:cover;position:absolute;inset:0;width:100%;height:100%}
+.slide .shade{position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(11,10,15,.6) 60%,var(--bg))}
+.slide .info{position:absolute;left:18px;right:18px;bottom:18px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.meta span{font-size:12px;font-weight:700;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);padding:3px 9px;border-radius:20px}
+.meta .hot{background:var(--acc)}
+.slide h2{margin:0 0 6px;font-size:clamp(28px,8vw,38px);line-height:1.02;letter-spacing:-.02em}
+.slide p{margin:0 0 14px;color:#d8d4de;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.btns{display:flex;gap:8px}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--acc),var(--acc2));border-radius:14px;padding:0 20px;font-weight:800;height:48px;font-size:15px;box-shadow:0 8px 24px rgba(255,61,90,.35)}
+.cta svg{fill:#fff;stroke:none}
+.ghost{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);display:grid;place-items:center}
+.ghost.saved svg{fill:var(--gold);stroke:var(--gold)}
+.dots{display:flex;justify-content:center;gap:5px;margin:12px 0 2px}
+.dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:.3s}
+.dots i.on{width:20px;background:var(--acc)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px 4px;scrollbar-width:none}
+.chip{flex:none;background:var(--card);border-radius:20px;padding:0 15px;height:38px;font-weight:700;font-size:13px}
+.chip.on{background:#fff;color:#000}
+h3{font-size:19px;margin:22px 16px 12px;display:flex;align-items:center;justify-content:space-between;letter-spacing:-.01em}
+h3 small{font-size:13px;color:var(--mute);font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;padding:0 16px}
+@media(max-width:340px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.row{display:flex;gap:10px;overflow-x:auto;padding:0 16px;scrollbar-width:none;scroll-snap-type:x proximity}
+.row>*{scroll-snap-align:start}
+.row .card{flex:0 0 calc((100% - 20px)/3.3)}
+.card{text-align:left;display:block;width:100%}
+.poster{position:relative;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--card)}
+.poster .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+.card:active .poster .art{transform:scale(.96)}
+.tag{position:absolute;top:6px;left:6px;background:var(--acc);font-size:10px;font-weight:800;padding:2px 6px;border-radius:6px}
+.tag.new{background:#20b26b}
+.eps-n{position:absolute;right:6px;bottom:6px;font-size:10px;font-weight:800;background:rgba(0,0,0,.55);padding:2px 6px;border-radius:6px}
+.card b{display:-webkit-box;font-size:13px;margin-top:7px;line-height:1.25;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card small{color:var(--mute);font-size:12px}
+.pbar2{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2)}
+.pbar2 i{display:block;height:100%;background:var(--acc)}
+.top10{flex:0 0 calc((100% - 20px)/2.4);display:flex;align-items:flex-end;text-align:left}
+.top10 .num{font-size:86px;font-weight:800;line-height:.8;color:var(--bg);-webkit-text-stroke:2px #5a5464;margin-right:-14px;z-index:1;letter-spacing:-.06em}
+.top10 .poster{flex:1}
+.cont{flex:0 0 calc((100% - 10px)/1.6);text-align:left}
+.cont .poster{aspect-ratio:16/10}
+.cont .play{position:absolute;inset:0;display:grid;place-items:center}
+.cont .play i{width:42px;height:42px;border-radius:50%;background:rgba(0,0,0,.5);backdrop-filter:blur(6px);display:grid;place-items:center}
+.promo{margin:26px 16px 0;border-radius:18px;padding:18px;background:linear-gradient(135deg,#3b2a07,#1d1405 60%,#2a0b18);display:flex;gap:14px;align-items:center;text-align:left;width:calc(100% - 32px)}
+.promo div{flex:1}
+.promo b{display:block;font-size:17px;color:var(--gold)}
+.promo small{color:#d9cfb8;font-size:13px}
+.promo .go{background:var(--gold);color:#000;font-weight:800;border-radius:12px;padding:10px 14px;font-size:13px;white-space:nowrap}
+.note{color:var(--mute);font-size:12px;text-align:center;margin:22px 16px 0}
+.empty{color:var(--mute);padding:4px 16px;font-size:14px}
+.empty2{text-align:center;color:var(--mute);padding:40px 24px}
+</style>
+<main>
+ <section id="vHome">
+  <div class="hero" id="hero"></div>
+  <div class="dots" id="dots"></div>
+  <div class="chips" id="chips"></div>
+  <div id="contWrap"></div>
+  <h3>Топ-10 недели</h3>
+  <div class="row" id="top"></div>
+  <h3 id="gTitle">Все сериалы <small id="gCount"></small></h3>
+  <div class="grid" id="grid"></div>
+  <button class="promo" data-pay="vip"><div><b>Все сериалы без ограничений</b><small>Неделя или месяц — смотрите всё подряд</small></div><span class="go">от <span id="promoP"></span> ⭐</span></button>
+  <h3>Новинки</h3>
+  <div class="row" id="fresh"></div>
+  <p class="note">Каталог — пример для демонстрации</p>
+ </section>
+ <section id="vSearch" hidden><div class="grid" id="sRes"></div></section>
+ <section id="vMy" hidden>
+  <h3>Продолжить просмотр</h3><div class="row" id="myCont"></div>
+  <h3>Мой список</h3><div class="grid" id="myFav"></div>
+ </section>
+ <section id="vProf" hidden></section>
+</main>
+
+<style>
+nav{bottom:0;display:flex;background:rgba(11,10,15,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-bottom:var(--bot);z-index:7}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;font-size:11px;font-weight:700;color:var(--mute);min-height:58px}
+nav button.on{color:#fff}
+nav button.on svg{color:var(--acc)}
+</style>
+<nav class="fix" id="nav">
+  <button class="on" data-tab="Home"><svg class="i" viewBox="0 0 24 24"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Главная</button>
+  <button data-tab="My"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>Моё</button>
+  <button data-tab="Prof"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Профиль</button>
+</nav>
+</div>
+
+<style>
+.prof{padding:4px 16px}
+.user{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+.ava{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;font-size:24px;font-weight:800;flex:none}
+.user b{font-size:19px;display:block}
+.user small{color:var(--mute)}
+.subcard{border-radius:18px;padding:18px;background:linear-gradient(135deg,#3b2a07,#1d1405);margin-bottom:12px}
+.subcard b{font-size:17px;color:var(--gold);display:block}
+.subcard p{margin:4px 0 14px;color:#d9cfb8;font-size:14px}
+.subcard .go{width:100%;height:48px;border-radius:12px;background:var(--gold);color:#000;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.stats div{background:var(--card);border-radius:14px;padding:12px;text-align:center}
+.stats b{display:block;font-size:22px}
+.stats small{color:var(--mute);font-size:12px}
+.list{background:var(--card);border-radius:14px;overflow:hidden}
+.list a,.list button{display:flex;align-items:center;gap:12px;width:100%;padding:0 14px;height:52px;color:#fff;text-decoration:none;font-weight:700;border-bottom:1px solid var(--line);text-align:left}
+.list>*:last-child{border:0}
+.list span{flex:1}
+.list em{color:var(--mute);font-style:normal;font-weight:600;font-size:13px}
+</style>
+
+<style>
+#player{top:0;bottom:0;background:#000;z-index:10}
+#feed{position:absolute;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+#feed::-webkit-scrollbar{display:none}
+.ep{height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;background:#000}
+.ep .art,.ep video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+@media(orientation:landscape) and (max-height:500px){.ep video{object-fit:contain}}
+.ep.play .art{animation:kb 16s ease-in-out infinite alternate}
+.ep.paused .art{animation-play-state:paused}
+@keyframes kb{to{transform:scale(1.2) translate(-4%,3%)}}
+.ep .cap{position:absolute;top:40%;left:0;right:0;text-align:center;font-weight:800;font-size:16px;color:rgba(255,255,255,.8);text-shadow:0 1px 10px #000}
+.ep .cap small{font-weight:600;font-size:12px;opacity:.7}
+.ep.locked .art{filter:blur(16px) brightness(.45);transform:scale(1.1)}
+.lock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+.lock .lk{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center}
+.lock .lk svg{width:30px;height:30px}
+.lock b{font-size:19px}
+.lock p{margin:0 0 6px;color:#ccc;font-size:14px}
+.pz{position:absolute;left:50%;top:50%;width:72px;height:72px;margin:-36px 0 0 -36px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center;opacity:0;transition:.2s;pointer-events:none}
+.pz svg{width:32px;height:32px;fill:#fff;stroke:none}
+.ep.paused .pz{opacity:1}
+.burst{position:absolute;width:96px;height:96px;margin:-48px 0 0 -48px;fill:var(--acc);pointer-events:none;animation:bu .8s ease-out forwards;z-index:3}
+@keyframes bu{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.15);opacity:1}100%{transform:scale(1) translateY(-60px);opacity:0}}
+.ptop{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:6px;padding:calc(var(--top) + 6px) 8px 20px;background:linear-gradient(rgba(0,0,0,.65),transparent);z-index:3;pointer-events:none}
+.ptop button{pointer-events:auto;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.ptop .t{flex:1;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side{position:absolute;right:6px;bottom:calc(132px + var(--bot));display:flex;flex-direction:column;gap:14px;z-index:3}
+.side button{display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:700;gap:3px;min-width:52px;text-shadow:0 1px 4px #000}
+.side svg.i{width:30px;height:30px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+.side .on svg{fill:var(--acc);stroke:var(--acc)}
+.side .saved svg{fill:var(--gold);stroke:var(--gold)}
+.pbot{position:absolute;left:0;right:0;bottom:0;padding:50px 72px calc(14px + var(--bot)) 16px;background:linear-gradient(transparent,rgba(0,0,0,.85));z-index:3}
+.pbot h4{margin:0;font-size:18px;letter-spacing:-.01em}
+.pbot p{margin:2px 0 12px;color:#ccc;font-size:13px}
+.pbar{height:3px;background:rgba(255,255,255,.25);border-radius:2px;margin-right:-56px}
+.pbar i{display:block;height:100%;width:0;background:#fff;border-radius:2px}
+.epbtn{display:flex;align-items:center;gap:8px;width:calc(100% + 56px);background:rgba(255,255,255,.13);backdrop-filter:blur(10px);border-radius:12px;padding:0 14px;margin-top:12px;font-weight:700;font-size:13px;height:46px}
+.epbtn span{flex:1;text-align:left}
+.hint{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:8px 14px;border-radius:18px;font-size:13px;font-weight:700;z-index:3;pointer-events:none;transition:opacity .6s;white-space:nowrap;display:flex;gap:6px;align-items:center}
+.end{position:absolute;inset:0;background:rgba(11,10,15,.92);z-index:4;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--top) + 60px) 16px calc(var(--bot) + 24px)}
+.end h5{font-size:22px;margin:0 0 4px;text-align:center}
+.end p{color:var(--mute);margin:0 0 18px;text-align:center}
+.end .grid{padding:0}
+.end .again{margin:18px auto 0;color:var(--mute);font-weight:700;height:44px}
+</style>
+<section id="player" class="fix" hidden>
+  <div id="feed"></div>
+  <div class="ptop"><button id="back" aria-label="Назад"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><span class="t" id="pTitle"></span><button id="shareBtn" aria-label="Поделиться"><svg class="i" viewBox="0 0 24 24"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13M7 8l5-5 5 5"/></svg></button></div>
+  <div class="side">
+    <button id="likeBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg><span id="likeN"></span></button>
+    <button id="saveBtn"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>В список</button>
+    <button id="listBtn"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Серии</button>
+  </div>
+  <div class="pbot">
+    <h4 id="pName"></h4><p id="pEp"></p>
+    <div class="pbar"><i id="pbar"></i></div>
+    <button class="epbtn" id="listBtn2"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="epInfo"></span><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
+  </div>
+  <div class="hint" id="hint"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Листайте вверх — следующая серия</div>
+</section>
+
+<style>
+.veil{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;opacity:0;pointer-events:none;transition:.25s}
+.veil.open{opacity:1;pointer-events:auto}
+.sheet{bottom:0;max-height:86dvh;overflow-y:auto;overscroll-behavior:contain;background:#16141b;border-radius:22px 22px 0 0;padding:8px 16px calc(18px + var(--bot));z-index:21;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+.sheet.open{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sheet h5{font-size:21px;margin:0 0 4px;letter-spacing:-.01em}
+.sheet .sub{color:var(--mute);margin:0 0 14px;font-size:14px}
+.desc{color:#d8d4de;font-size:14px;margin:0 0 16px}
+.eps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media(max-width:360px){.eps{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.eps button{position:relative;aspect-ratio:1;border-radius:10px;background:var(--card);font-weight:800;min-height:44px}
+.eps button.cur{background:linear-gradient(135deg,var(--acc),var(--acc2))}
+.eps button.seen{color:var(--mute)}
+.eps button.lk{color:#77707f}
+.eps button.lk::after{content:"";position:absolute;top:4px;right:4px;width:11px;height:11px;background:var(--gold);-webkit-mask:var(--lock) center/contain no-repeat;mask:var(--lock) center/contain no-repeat}
+:root{--lock:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 11V8a5 5 0 0 1 10 0v3h1v10H6V11zm2 0h6V8a3 3 0 0 0-6 0z'/%3E%3C/svg%3E")}
+.ranges{display:flex;gap:6px;overflow-x:auto;margin:0 0 12px;scrollbar-width:none}
+.ranges button{flex:none;height:34px;padding:0 12px;border-radius:17px;background:var(--card);font-size:13px;font-weight:700}
+.ranges button.on{background:#fff;color:#000}
+.plan{position:relative;display:flex;align-items:center;gap:12px;width:100%;border:2px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;text-align:left;min-height:70px;transition:.15s}
+.plan.on{border-color:var(--acc);background:rgba(255,61,90,.08)}
+.plan .rd{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+.plan.on .rd{border-color:var(--acc)}
+.plan.on .rd::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.plan div{flex:1}
+.plan b{display:block;font-size:15px}
+.plan small{color:var(--mute);font-size:13px;display:block}
+.plan .pr{text-align:right;white-space:nowrap}
+.plan .pr b{font-size:18px;display:flex;align-items:center;gap:4px;justify-content:flex-end}
+.plan .pr small{font-size:11px}
+.badge{position:absolute;top:-9px;right:14px;background:var(--gold);color:#000;font-size:11px;font-weight:800;padding:2px 8px;border-radius:6px}
+.badge.b2{background:#20b26b;color:#fff}
+.pay{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;background:linear-gradient(135deg,var(--acc),var(--acc2));border-radius:16px;font-weight:800;font-size:16px;margin-top:6px;height:54px;box-shadow:0 8px 24px rgba(255,61,90,.3)}
+.pay:disabled{opacity:.6}
+.fine{color:var(--mute);font-size:12px;text-align:center;margin:10px 0 0}
+.toast{position:fixed;left:50%;top:calc(var(--top) + 12px);transform:translate(-50%,-200%);background:#fff;color:#000;font-weight:700;padding:11px 16px;border-radius:14px;z-index:30;transition:.3s;font-size:14px;max-width:90%;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.toast.show{transform:translate(-50%,0)}
+</style>
+<div class="veil" id="veil"></div>
+<div class="sheet fix" id="epSheet"><div class="grab"></div><h5 id="esTitle"></h5><p class="sub" id="esSub"></p><p class="desc" id="esDesc"></p><div class="ranges" id="ranges"></div><div class="eps" id="eps"></div></div>
+<div class="sheet fix" id="paySheet"><div class="grab"></div>
+  <h5 id="payTitle"></h5>
+  <p class="sub" id="paySub"></p>
+  <div id="plans"></div>
+  <button class="pay" id="payBtn"></button>
+  <p class="fine">Оплата через Telegram Stars. Без автопродления.</p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+{
+const tg = window.Telegram && window.Telegram.WebApp;
+/* ================= НАСТРОЙКИ ================= */
+// Каталог, цены и видео приходят из админки (server.js). Если сервера нет — работает демо-каталог ниже.
+let SRV = false;
+const BOT_APP = 'https://t.me/your_bot/app'; // ссылка на Mini App (для кнопки «Поделиться»)
+const SUPPORT = 'https://t.me/your_support';  // поддержка
+let FREE = 5;                       // бесплатных серий в каждом сериале
+let PLANS = {                       // три тарифа, цены в Telegram Stars
+  series: {name: 'Только этот сериал', sub: 'Все серии навсегда', price: 99},
+  week:   {name: 'Все сериалы — 7 дней', sub: 'Безлимит на неделю', price: 249, days: 7, badge: 'Популярный'},
+  month:  {name: 'Все сериалы — месяц', sub: 'Безлимит на 30 дней', price: 699, days: 30, badge: 'Выгоднее на 35%', b2: 1}
+};
+/* Каталог. m — рисунок постера. video — ссылки на .mp4 (9:16) по сериям; пусто = демо-заставка */
+let CATALOG = [
+ {id:'kod', t:'Код любви', g:'Мелодрама', m:'love', n:40, c:['#ff4d6d','#3a0ca3'], d:'Программистка создаёт ИИ-двойника идеального парня — и он сбегает из ноутбука в реальный мир.', likes:'1,2 млн', hot:1, video:[]},
+ {id:'nasl', t:'Наследница пустыни', g:'Драма', m:'desert', n:52, c:['#f4a261','#6a040f'], d:'Официантка узнаёт, что она единственная наследница нефтяной империи. Семья против.', likes:'980 тыс', hot:1, video:[]},
+ {id:'prince', t:'Ледяной принц', g:'Фэнтези', m:'ice', n:60, c:['#a5d8ff','#4c1d95'], d:'Принц, проклятый вечной зимой, может оттаять только от искреннего смеха.', likes:'1,5 млн', hot:1, video:[]},
+ {id:'signal', t:'Последний сигнал', g:'Фантастика', m:'space', n:30, c:['#00b4d8','#03045e'], d:'Станция на краю системы ловит сообщение, отправленное через сто лет в будущем.', likes:'640 тыс', video:[]},
+ {id:'ten', t:'Тень директора', g:'Триллер', m:'office', n:45, c:['#8d99ae','#14110f'], d:'Новый сотрудник замечает, что начальник не отражается в камерах офиса.', likes:'720 тыс', fresh:1, video:[]},
+ {id:'gorod', t:'Город без сна', g:'Детектив', m:'city', n:36, c:['#ffd166','#1b263b'], d:'Детектив расследует исчезновения в городе, где никто не спит уже месяц.', likes:'410 тыс', fresh:1, video:[]},
+ {id:'vtor', t:'Вторая жизнь', g:'Драма', m:'time', n:50, c:['#2ec4b6','#3d0e3a'], d:'Бизнесвумен просыпается на десять лет раньше и решает переписать свою судьбу.', likes:'860 тыс', fresh:1, video:[]},
+ {id:'kot', t:'Кот-миллионер', g:'Комедия', m:'cat', n:28, c:['#ffb703','#9d0208'], d:'Бабушка оставила всё наследство коту. Родственники готовы на всё ради опеки.', likes:'530 тыс', fresh:1, video:[]},
+ {id:'zvezda', t:'Звезда по контракту', g:'Мелодрама', m:'star', n:48, c:['#ff8fab','#22223b'], d:'Фиктивный роман с поп-звездой должен длиться три месяца. Сердце против.', likes:'1,1 млн', video:[]},
+ {id:'bunker', t:'Бункер 7', g:'Фантастика', m:'space', n:42, c:['#90e0ef','#2b2d42'], d:'Семеро незнакомцев просыпаются в бункере. Голос ИИ говорит, что снаружи прошло 50 лет.', likes:'590 тыс', video:[]},
+ {id:'mest', t:'Месть в белом', g:'Драма', m:'love', n:55, c:['#e9ecef','#7b2cbf'], d:'Брошенная у алтаря невеста возвращается через год — уже владелицей компании жениха.', likes:'1,3 млн', video:[]},
+ {id:'mask', t:'Маска', g:'Триллер', m:'city', n:33, c:['#ef233c','#0b090a'], d:'Каждую ночь в городе появляется человек в маске и оставляет одну подсказку.', likes:'450 тыс', fresh:1, video:[]}
+];
+let TOP = ['prince','mest','kod','zvezda','nasl','vtor','ten','bunker','signal','kot'];
+/* ============================================ */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pl = (n, f) => { const a = n % 10, b = n % 100; return n + ' ' + (a === 1 && b !== 11 ? f[0] : a >= 2 && a <= 4 && (b < 12 || b > 14) ? f[1] : f[2]) };
+const EP = ['серия','серии','серий'];
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('ais_'+k)) ?? d } catch(e){ return d } };
+const save = (k, v) => { try { localStorage.setItem('ais_'+k, JSON.stringify(v)) } catch(e){} };
+const st = { bought: load('bought', []), vip: load('vip', 0), fav: load('fav', []), liked: load('liked', []), prog: load('prog', {}), seen: load('seen', {}) };
+const persist = () => Object.keys(st).forEach(k => save(k, st[k]));
+const isVip = () => st.vip > Date.now();
+const canWatch = (s, ep) => ep < FREE || isVip() || st.bought.includes(s.id);
+const byId = id => CATALOG.find(s => s.id === id);
+const haptic = t => { try { tg.HapticFeedback.impactOccurred(t || 'light') } catch(e){} };
+const STAR = '<svg class="star" viewBox="0 0 24 24"><path d="M12 2l3 6.6 7 .8-5.2 4.8 1.4 7L12 17.8 5.8 21.2l1.4-7L2 9.4l7-.8z"/></svg>';
+const PLAY = '<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>';
+
+if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#0b0a0f'); tg.setBackgroundColor('#0b0a0f'); tg.setBottomBarColor && tg.setBottomBarColor('#0b0a0f'); tg.disableVerticalSwipes && tg.disableVerticalSwipes() } catch(e){} }
+
+/* ---------- постеры ---------- */
+let uid = 0;
+const fig = (x, y, r, f, o) => `<g fill="${f}" opacity="${o||1}"><circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x-2.3*r} ${y+5*r}C${x-2.3*r} ${y+2*r} ${x-1.3*r} ${y+1.15*r} ${x} ${y+1.15*r}C${x+1.3*r} ${y+1.15*r} ${x+2.3*r} ${y+2*r} ${x+2.3*r} ${y+5*r}Z"/></g>`;
+const stars = (n, seed, h) => Array.from({length: n}, (_, i) => { const x = (seed * 97 + i * 53) % 300, y = (seed * 31 + i * 79) % h; return `<circle cx="${x}" cy="${y}" r="${(i % 3) * .6 + .6}" fill="#fff" opacity="${.3 + (i % 4) * .15}"/>` }).join('');
+const sky = (b, h) => Array.from({length: 9}, (_, i) => { const w = 26 + (i * 17) % 20, hh = 60 + (i * 47) % h; return `<rect x="${i * 34 - 6}" y="${400 - hh}" width="${w}" height="${hh}" fill="${b}"/>` + Array.from({length: Math.floor(hh / 18)}, (_, j) => (i + j) % 3 ? '' : `<rect x="${i * 34}" y="${400 - hh + 8 + j * 18}" width="4" height="6" fill="#ffd166" opacity=".8"/>`).join('') }).join('');
+const MOTIF = {
+  love: (a, b) => `<circle cx="150" cy="150" r="70" fill="#fff" opacity=".18"/><path d="M150 205c-30-22-52-40-52-62a26 26 0 0 1 52-6 26 26 0 0 1 52 6c0 22-22 40-52 62z" fill="#fff" opacity=".22"/>${fig(108,210,30,b)}${fig(196,200,33,b,.92)}`,
+  desert: (a, b) => `<circle cx="150" cy="150" r="58" fill="#ffe8a3" opacity=".75"/><path d="M0 290Q90 240 170 280T300 260V400H0Z" fill="${b}" opacity=".6"/><path d="M0 330Q120 290 300 320V400H0Z" fill="${b}"/>${fig(150,238,22,'#1a0503')}`,
+  ice: (a, b) => `${stars(26,3,260)}<path d="M120 120l10-26 20 18 20-18 10 26z" fill="#fff" opacity=".9"/><rect x="120" y="120" width="60" height="9" fill="#fff" opacity=".9"/>${fig(150,176,34,b)}<path d="M0 340L60 300 110 330 170 290 230 325 300 295V400H0Z" fill="#fff" opacity=".18"/>`,
+  space: (a, b) => `${stars(40,7,300)}<circle cx="200" cy="120" r="54" fill="${a}"/><ellipse cx="200" cy="122" rx="92" ry="16" fill="none" stroke="#fff" stroke-width="3" opacity=".55" transform="rotate(-18 200 122)"/>${fig(110,262,18,'#000',.85)}<path d="M0 350Q150 310 300 350V400H0Z" fill="#000" opacity=".6"/>`,
+  office: (a, b) => `${Array.from({length:6},(_, i) => `<rect x="${20+i*45}" y="40" width="34" height="260" fill="#fff" opacity="${.05+i%2*.05}"/>`).join('')}<path d="M150 320L40 400H260Z" fill="#000" opacity=".5"/>${fig(150,200,32,'#0a0a0a')}<rect x="132" y="192" width="36" height="7" fill="${a}"/>`,
+  city: (a, b) => `<circle cx="215" cy="95" r="36" fill="${a}" opacity=".9"/>${sky(b,190)}${fig(110,250,20,'#000')}<path d="M70 272l-24 128h128l-24-128z" fill="#000"/>`,
+  time: (a, b) => `<circle cx="150" cy="140" r="78" fill="none" stroke="#fff" stroke-width="5" opacity=".5"/><path d="M150 140V92M150 140l32 18" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".7"/>${fig(150,238,28,b)}`,
+  cat: (a, b) => `<circle cx="150" cy="190" r="100" fill="#fff" opacity=".15"/><g fill="${b}"><path d="M104 168l6-52 34 34zM196 168l-6-52-34 34z"/><ellipse cx="150" cy="190" rx="56" ry="48"/><ellipse cx="150" cy="320" rx="82" ry="96"/></g><circle cx="130" cy="186" r="7" fill="${a}"/><circle cx="170" cy="186" r="7" fill="${a}"/><path d="M122 104l10-22 18 14 18-14 10 22z" fill="#ffd166"/>`,
+  star: (a, b) => `<path d="M150 0L60 400H240Z" fill="#fff" opacity=".14"/><path d="M150 0L110 400H190Z" fill="#fff" opacity=".12"/>${stars(18,5,200)}${fig(150,196,30,b)}<rect x="176" y="222" width="7" height="30" rx="3" fill="#ddd"/><circle cx="179.5" cy="218" r="8" fill="#ddd"/>`
+};
+function art(s) {
+  if (s.poster) return `<img class="art" src="${esc(s.poster)}" alt="" loading="lazy" decoding="async">`;
+  const [a, b] = s.c || ['#ff3d5a', '#1b1921'], g = 'g' + (uid++);
+  return `<svg class="art" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><radialGradient id="${g}r" cx=".5" cy=".3" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><rect width="300" height="400" fill="url(#${g})"/><rect width="300" height="400" fill="url(#${g}r)"/>${(MOTIF[s.m] || MOTIF.love)(a, b)}<rect width="300" height="400" fill="#000" opacity=".08"/></svg>`;
+}
+function card(s) {
+  const p = st.prog[s.id];
+  const tag = s.hot ? '<span class="tag">Хит</span>' : s.fresh ? '<span class="tag new">Новинка</span>' : '';
+  const bar = p != null ? `<div class="pbar2"><i style="width:${Math.round((p + 1) / s.n * 100)}%"></i></div>` : `<span class="eps-n">${s.n} сер.</span>`;
+  return `<button class="card" data-open="${s.id}"><div class="poster">${art(s)}${tag}${bar}</div><b>${esc(s.t)}</b><small>${esc(s.g)}</small></button>`;
+}
+const contCard = s => { const p = st.prog[s.id]; return `<button class="card cont" data-open="${s.id}"><div class="poster">${art(s)}<div class="play"><i>${PLAY.replace('class="i"', 'class="i" style="fill:#fff;stroke:none;width:18px"')}</i></div><div class="pbar2"><i style="width:${Math.round((p + 1) / s.n * 100)}%"></i></div></div><b>${esc(s.t)}</b><small>Серия ${p + 1} из ${s.n}</small></button>` };
+
+/* ---------- главная ---------- */
+const hot = CATALOG.filter(s => s.hot);
+function renderHero() {
+  $('#hero').innerHTML = hot.map(s => `<div class="slide">${art(s)}<div class="shade"></div><div class="info"><div class="meta"><span class="hot">Хит</span><span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span><span>${FREE} бесплатно</span></div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="btns"><button class="cta" data-open="${s.id}">${PLAY}${st.prog[s.id] != null ? 'Продолжить' : 'Смотреть бесплатно'}</button><button class="ghost ${st.fav.includes(s.id) ? 'saved' : ''}" data-fav="${s.id}" aria-label="В список"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`).join('');
+  $('#dots').innerHTML = hot.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
+}
+let heroI = 0, heroTouch = 0;
+$('#hero').addEventListener('scroll', e => { const h = e.target; heroI = Math.round(h.scrollLeft / h.clientWidth); $$('#dots i').forEach((d, j) => d.classList.toggle('on', heroI === j)) }, {passive: true});
+$('#hero').addEventListener('touchstart', () => heroTouch = Date.now(), {passive: true});
+if (!matchMedia('(prefers-reduced-motion:reduce)').matches) setInterval(() => {
+  if (Date.now() - heroTouch < 8000 || !$('#player').hidden || $('#vHome').hidden || document.hidden) return;
+  if (!hot.length) return; const h = $('#hero'); h.scrollTo({left: ((heroI + 1) % hot.length) * h.clientWidth, behavior: 'smooth'});
+}, 5000);
+const genres = ['Все', ...new Set(CATALOG.map(s => s.g))];
+let genre = 'Все';
+function renderHome() {
+  if (!CATALOG.length) { $('#vHome').innerHTML = '<p class="empty2">Скоро здесь появятся сериалы. Загляните чуть позже!</p>'; return }
+  renderHero();
+  $('#chips').innerHTML = genres.map(g => `<button class="chip ${g === genre ? 'on' : ''}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+  const list = CATALOG.filter(s => genre === 'Все' || s.g === genre);
+  $('#gTitle').firstChild.textContent = genre === 'Все' ? 'Все сериалы ' : genre + ' ';
+  $('#gCount').textContent = list.length;
+  $('#grid').innerHTML = list.map(card).join('');
+  $('#top').innerHTML = TOP.map(byId).map((s, i) => `<button class="top10" data-open="${s.id}"><span class="num">${i + 1}</span><div class="poster">${art(s)}</div></button>`).join('');
+  $('#fresh').innerHTML = CATALOG.filter(s => s.fresh).map(card).join('');
+  const cont = Object.keys(st.seen).sort((a, b) => st.seen[b] - st.seen[a]).map(byId).filter(Boolean);
+  $('#contWrap').innerHTML = cont.length ? `<h3>Продолжить просмотр</h3><div class="row">${cont.map(contCard).join('')}</div>` : '';
+  $('#promoP').textContent = PLANS.week.price;
+  $('#vipTxt').textContent = isVip() ? 'Безлимит' : 'Подписка';
+  $('#vipBadge').classList.toggle('vip', isVip());
+}
+function renderMy() {
+  const e = t => `<p class="empty">${t}</p>`;
+  const c = Object.keys(st.seen).sort((a, b) => st.seen[b] - st.seen[a]).map(byId).filter(Boolean), f = st.fav.map(byId).filter(Boolean);
+  $('#myCont').innerHTML = c.length ? c.map(contCard).join('') : e('Вы ещё ничего не смотрели');
+  $('#myFav').innerHTML = f.length ? f.map(card).join('') : e('Нажмите на закладку в плеере, чтобы сохранить сериал');
+}
+function renderProf() {
+  const u = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {first_name: 'Гость'};
+  const until = isVip() ? new Date(st.vip).toLocaleDateString('ru-RU', {day: 'numeric', month: 'long'}) : '';
+  const bought = st.bought.map(byId).filter(Boolean);
+  $('#vProf').innerHTML = `<div class="prof">
+   <div class="user"><div class="ava">${esc((u.first_name || 'Г')[0])}</div><div><b>${esc(u.first_name || 'Гость')}</b><small>${u.username ? '@' + esc(u.username) : 'Аккаунт Telegram'}</small></div></div>
+   <div class="subcard"><b>${isVip() ? 'Безлимит активен' : 'Нет подписки'}</b><p>${isVip() ? 'Все сериалы открыты до ' + until : 'Откройте все сериалы на неделю или месяц'}</p><button class="go" data-pay="vip">${isVip() ? 'Продлить' : 'Выбрать тариф'}</button></div>
+   <div class="stats"><div><b>${Object.keys(st.seen).length}</b><small>смотрю</small></div><div><b>${st.fav.length}</b><small>в списке</small></div><div><b>${bought.length}</b><small>куплено</small></div></div>
+   ${bought.length ? `<h3 style="margin:18px 0 10px">Купленные сериалы</h3><div class="grid" style="padding:0">${bought.map(card).join('')}</div><div style="height:16px"></div>` : ''}
+   <div class="list"><a href="${esc(SUPPORT)}" data-tglink><span>Поддержка</span><em>Telegram</em></a><button id="restore"><span>Восстановить покупки</span></button><button data-tab="Home"><span>Каталог</span><em>${pl(CATALOG.length, ['сериал','сериала','сериалов'])}</em></button></div>
+  </div>`;
+}
+let tabNow = 'Home';
+function tab(n) {
+  tabNow = n;
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === n));
+  ['Home', 'My', 'Prof'].forEach(k => $('#v' + k).hidden = k !== n);
+  $('#vSearch').hidden = true; closeSearch(true);
+  ({Home: renderHome, My: renderMy, Prof: renderProf})[n]();
+  scrollTo(0, 0);
+}
+
+/* поиск */
+function openSearch() { $('#sbar').hidden = false; $('#q').focus(); haptic() }
+function closeSearch(silent) { $('#sbar').hidden = true; $('#q').value = ''; $('#vSearch').hidden = true; if (!silent) $('#v' + tabNow).hidden = false }
+$('#searchBtn').onclick = () => $('#sbar').hidden ? openSearch() : closeSearch();
+$('#sClose').onclick = () => closeSearch();
+$('#q').addEventListener('input', () => {
+  const q = $('#q').value.trim().toLowerCase();
+  $('#v' + tabNow).hidden = !!q; $('#vSearch').hidden = !q;
+  if (!q) return;
+  const r = CATALOG.filter(s => (s.t + ' ' + s.g + ' ' + s.d).toLowerCase().includes(q));
+  $('#sRes').innerHTML = r.length ? r.map(card).join('') : '<p class="empty2" style="grid-column:1/-1">Ничего не нашли. Попробуйте другой запрос.</p>';
+});
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur() });
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  let x;
+  if (x = t.closest('[data-open]')) { haptic(); play(byId(x.dataset.open)); return }
+  if (x = t.closest('[data-g]')) { genre = x.dataset.g; haptic(); renderHome(); return }
+  if (x = t.closest('[data-tab]')) { haptic(); tab(x.dataset.tab); return }
+  if (x = t.closest('[data-pay]')) { showPay(null); return }
+  if (x = t.closest('[data-fav]')) { st.fav = toggle(st.fav, x.dataset.fav); persist(); haptic(); x.classList.toggle('saved'); toast(st.fav.includes(x.dataset.fav) ? 'Добавлено в «Моё»' : 'Убрано из списка'); return }
+  if (x = t.closest('[data-tglink]')) { if (tg && tg.openTelegramLink) { e.preventDefault(); tg.openTelegramLink(x.href) } return }
+  if (t.closest('#restore')) { syncAccess(true) }
+});
+$('#vipBadge').onclick = () => showPay(null);
+
+/* ---------- плеер ---------- */
+let cur = null, idx = 0, raf = 0, t0 = 0, elapsed = 0, playing = false, lockShown = -1, wasPlaying = false;
+const DEMO_LEN = 15000;
+const feed = $('#feed');
+const slide = i => feed.children[i];
+function play(s, ep) {
+  if (!s) return;
+  cur = s; idx = Math.min(ep ?? st.prog[s.id] ?? 0, s.n - 1);
+  $('#pTitle').textContent = s.t; $('#pName').textContent = s.t;
+  feed.innerHTML = Array.from({length: s.n}, (_, i) => `<div class="ep" data-i="${i}"></div>`).join('');
+  $('#player').hidden = false; document.documentElement.style.overflow = 'hidden';
+  if (tg) { try { tg.BackButton.show() } catch(e){} }
+  const h = $('#hint'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 2600);
+  sideState(); lockShown = -1;
+  requestAnimationFrame(() => { feed.scrollTop = idx * feed.clientHeight; activate(idx) });
+}
+function fill(i) {
+  const el = slide(i); if (!el || el.dataset.f) return; el.dataset.f = 1;
+  const ok = canWatch(cur, i), v = cur.video[i];
+  el.className = 'ep' + (ok ? '' : ' locked');
+  el.innerHTML = art(cur) + (ok
+    ? (v ? `<video src="${esc(v)}" playsinline webkit-playsinline preload="metadata"></video>` : `<div class="cap">Серия ${i + 1}<br><small>демо-заставка</small></div>`) + `<div class="pz">${PLAY}</div>`
+    : `<div class="lock"><div class="lk"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><b>Серия ${i + 1}</b><p>Что будет дальше? Откройте продолжение</p><button class="cta" data-unlock>Открыть от ${PLANS.series.price} ${STAR}</button></div>`);
+}
+const vid = () => slide(idx) && slide(idx).querySelector('video');
+function stopAll() { cancelAnimationFrame(raf); playing = false; $$('#feed video').forEach(v => v.pause()) }
+function activate(i) {
+  stopAll(); idx = i; elapsed = 0;
+  for (let k = i - 1; k <= i + 2; k++) fill(k);
+  $$('#feed .ep').forEach((el, j) => { el.classList.toggle('play', j === i); el.classList.remove('paused') });
+  $('#pEp').textContent = `${cur.g} · Серия ${i + 1} из ${cur.n}`;
+  $('#epInfo').textContent = canWatch(cur, cur.n - 1) ? `Все ${pl(cur.n, EP)} · открыто` : `${pl(cur.n, EP)} · ${FREE} бесплатно`;
+  $('#pbar').style.width = 0;
+  const end = feed.querySelector('.end'); if (end) end.remove();
+  if (!canWatch(cur, i)) { if (lockShown !== i) { lockShown = i; setTimeout(() => { if (idx === i && !$('#player').hidden) showPay(cur, i) }, 400) } return }
+  st.prog[cur.id] = i; st.seen[cur.id] = Date.now(); persist();
+  resume();
+}
+function resume() {
+  if (!cur || !canWatch(cur, idx)) return;
+  slide(idx).classList.remove('paused'); playing = true;
+  const v = vid();
+  if (v) { v.play().catch(() => {}); v.ontimeupdate = () => $('#pbar').style.width = (v.currentTime / v.duration * 100) + '%'; v.onended = ended; return }
+  t0 = performance.now() - elapsed;
+  const tick = n => { elapsed = n - t0; const p = elapsed / DEMO_LEN; $('#pbar').style.width = Math.min(p, 1) * 100 + '%'; if (p >= 1) { playing = false; ended() } else raf = requestAnimationFrame(tick) };
+  raf = requestAnimationFrame(tick);
+}
+function pause() { if (!playing) return; stopAll(); slide(idx).classList.add('paused') }
+function ended() {
+  if (idx < cur.n - 1) { slide(idx + 1).scrollIntoView({behavior: 'smooth'}); return }
+  const rec = CATALOG.filter(s => s.id !== cur.id && (s.g === cur.g || s.hot)).slice(0, 3);
+  slide(idx).insertAdjacentHTML('beforeend', `<div class="end"><h5>Сериал окончен</h5><p>Вам может понравиться</p><div class="grid">${rec.map(card).join('')}</div><button class="again" data-again>Смотреть с начала</button></div>`);
+}
+let sT;
+feed.addEventListener('scroll', () => { clearTimeout(sT); sT = setTimeout(() => { const i = Math.round(feed.scrollTop / feed.clientHeight); if (i !== idx) activate(i) }, 110) }, {passive: true});
+let lastTap = 0, tapT;
+feed.addEventListener('click', e => {
+  if (e.target.closest('[data-unlock]')) { haptic(); showPay(cur, idx); return }
+  if (e.target.closest('[data-again]')) { feed.scrollTop = 0; activate(0); return }
+  if (e.target.closest('.end') || !canWatch(cur, idx)) return;
+  const now = Date.now();
+  if (now - lastTap < 280) { clearTimeout(tapT); lastTap = 0; like(true, e); return }
+  lastTap = now;
+  tapT = setTimeout(() => { playing ? pause() : resume() }, 280);
+});
+function like(force, e) {
+  if (force) { if (!st.liked.includes(cur.id)) st.liked.push(cur.id) } else st.liked = toggle(st.liked, cur.id);
+  persist(); sideState(); haptic('medium');
+  if (e) { const r = slide(idx).getBoundingClientRect(); slide(idx).insertAdjacentHTML('beforeend', `<svg class="burst" viewBox="0 0 24 24" style="left:${e.clientX - r.left}px;top:${e.clientY - r.top}px"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>`); const b = slide(idx).querySelector('.burst:last-of-type'); setTimeout(() => b && b.remove(), 800) }
+}
+function closePlayer() {
+  stopAll(); closeSheets(true);
+  $('#player').hidden = true; document.documentElement.style.overflow = ''; feed.innerHTML = '';
+  if (tg) { try { tg.BackButton.hide() } catch(e){} }
+  tab(tabNow);
+}
+$('#back').onclick = closePlayer;
+if (tg) { try { tg.BackButton.onClick(() => { if ($('.sheet.open')) closeSheets(); else if (!$('#sbar').hidden) closeSearch(); else closePlayer() }) } catch(e){} }
+document.addEventListener('keydown', e => {
+  if ($('#player').hidden) return;
+  if (e.key === 'Escape') { $('.sheet.open') ? closeSheets() : closePlayer() }
+  else if ($('.sheet.open')) return;
+  else if (e.key === 'ArrowDown' && idx < cur.n - 1) { e.preventDefault(); slide(idx + 1).scrollIntoView({behavior: 'smooth'}) }
+  else if (e.key === 'ArrowUp' && idx > 0) { e.preventDefault(); slide(idx - 1).scrollIntoView({behavior: 'smooth'}) }
+  else if (e.key === ' ') { e.preventDefault(); playing ? pause() : resume() }
+});
+const toggle = (arr, id) => arr.includes(id) ? arr.filter(x => x !== id) : [...arr, id];
+function sideState() {
+  $('#likeBtn').classList.toggle('on', st.liked.includes(cur.id)); $('#likeN').textContent = cur.likes;
+  $('#saveBtn').classList.toggle('saved', st.fav.includes(cur.id));
+}
+$('#likeBtn').onclick = () => like(false);
+$('#saveBtn').onclick = () => { st.fav = toggle(st.fav, cur.id); persist(); sideState(); haptic(); toast(st.fav.includes(cur.id) ? 'Добавлено в «Моё»' : 'Убрано из списка') };
+$('#shareBtn').onclick = () => {
+  const url = BOT_APP + '?startapp=' + cur.id, text = `Смотри «${cur.t}» — ${cur.d}`;
+  const link = 'https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text);
+  if (tg && tg.openTelegramLink) tg.openTelegramLink(link);
+  else navigator.clipboard && navigator.clipboard.writeText(url).then(() => toast('Ссылка скопирована'), () => toast(url));
+};
+
+/* ---------- шторки ---------- */
+function openSheet(id) { wasPlaying = playing; pause(); $$('.sheet').forEach(s => s.classList.remove('open')); $('#veil').classList.add('open'); $(id).classList.add('open') }
+function closeSheets(noResume) { $('#veil').classList.remove('open'); $$('.sheet').forEach(s => s.classList.remove('open')); if (!noResume && wasPlaying && !$('#player').hidden) resume(); wasPlaying = false }
+$('#veil').onclick = () => closeSheets();
+$$('.sheet').forEach(sh => { let y0 = null; sh.addEventListener('touchstart', e => { y0 = sh.scrollTop <= 0 ? e.touches[0].clientY : null }, {passive: true}); sh.addEventListener('touchmove', e => { if (y0 !== null && e.touches[0].clientY - y0 > 70) { y0 = null; closeSheets() } }, {passive: true}) });
+
+let range = 0;
+function showEps() {
+  $('#esTitle').textContent = cur.t;
+  $('#esSub').textContent = `${cur.g} · ${pl(cur.n, EP)} · ${FREE} бесплатно`;
+  $('#esDesc').textContent = cur.d;
+  range = Math.floor(idx / 30);
+  drawEps(); openSheet('#epSheet');
+}
+function drawEps() {
+  const R = Math.ceil(cur.n / 30);
+  $('#ranges').innerHTML = R > 1 ? Array.from({length: R}, (_, r) => `<button data-r="${r}" class="${r === range ? 'on' : ''}">${r * 30 + 1}–${Math.min(cur.n, r * 30 + 30)}</button>`).join('') : '';
+  const from = range * 30, to = Math.min(cur.n, from + 30);
+  $('#eps').innerHTML = Array.from({length: to - from}, (_, k) => { const i = from + k; return `<button data-ep="${i}" class="${i === idx ? 'cur' : ''} ${i < (st.prog[cur.id] ?? -1) ? 'seen' : ''} ${canWatch(cur, i) ? '' : 'lk'}" aria-label="Серия ${i + 1}">${i + 1}</button>` }).join('');
+}
+$('#ranges').onclick = e => { const b = e.target.closest('[data-r]'); if (b) { range = +b.dataset.r; drawEps() } };
+$('#listBtn').onclick = showEps; $('#listBtn2').onclick = showEps;
+$('#eps').onclick = e => { const b = e.target.closest('[data-ep]'); if (!b) return; haptic(); wasPlaying = false; closeSheets(); const i = +b.dataset.ep; feed.scrollTop = i * feed.clientHeight; activate(i) };
+
+let plan = 'series', paySeries = null;
+function showPay(s, i) {
+  paySeries = s; plan = s ? 'series' : 'week';
+  $('#payTitle').textContent = s ? `Серия ${i + 1} закрыта` : (isVip() ? 'Продлить безлимит' : 'Безлимит на все сериалы');
+  $('#paySub').textContent = s ? `Вы посмотрели ${FREE} бесплатных серий «${s.t}». Выберите, как смотреть дальше:` : (isVip() ? `Сейчас открыто до ${new Date(st.vip).toLocaleDateString('ru-RU')}. Новый срок добавится к текущему.` : `${pl(CATALOG.length, ['сериал','сериала','сериалов'])} целиком, без ограничений.`);
+  drawPlans(); openSheet('#paySheet'); haptic('medium');
+}
+function drawPlans() {
+  const keys = paySeries ? ['series', 'week', 'month'] : ['week', 'month'];
+  $('#plans').innerHTML = keys.map(k => { const p = PLANS[k]; const perDay = p.days ? `≈ ${Math.round(p.price / p.days)} ⭐ в день` : `${paySeries.n} серий`; return `<button class="plan ${k === plan ? 'on' : ''}" data-plan="${k}">${p.badge ? `<span class="badge ${p.b2 ? 'b2' : ''}">${p.badge}</span>` : ''}<span class="rd"></span><div><b>${k === 'series' ? esc(`Только «${paySeries.t}»`) : p.name}</b><small>${p.sub}</small></div><span class="pr"><b>${p.price} ${STAR}</b><small>${perDay}</small></span></button>` }).join('');
+  $('#payBtn').innerHTML = `Оплатить ${PLANS[plan].price} ${STAR.replace('class="star"', 'class="star" style="width:18px;height:18px"')}`;
+}
+$('#plans').onclick = e => { const b = e.target.closest('[data-plan]'); if (b) { plan = b.dataset.plan; haptic(); drawPlans() } };
+function grant(p, sid) {
+  if (p === 'series') { if (sid && !st.bought.includes(sid)) st.bought.push(sid) }
+  else st.vip = Math.max(Date.now(), st.vip) + PLANS[p].days * 864e5;
+  persist(); wasPlaying = false; closeSheets();
+  try { tg.HapticFeedback.notificationOccurred('success') } catch(e){}
+  toast(p === 'series' ? 'Сериал открыт полностью' : `Безлимит на ${PLANS[p].days === 7 ? '7 дней' : 'месяц'} активирован`);
+  if (cur && !$('#player').hidden) { $$('#feed .ep').forEach(el => { delete el.dataset.f; el.innerHTML = '' }); lockShown = -1; activate(idx) } else tab(tabNow);
+}
+$('#payBtn').onclick = async () => {
+  const p = plan, sid = paySeries && paySeries.id;
+  if (SRV && tg && tg.openInvoice) {
+    try {
+      $('#payBtn').disabled = true;
+      const r = await fetch('api/invoice', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({plan: p, seriesId: sid, initData: tg.initData})});
+      const {link, error} = await r.json(); if (!link) throw new Error(error);
+      tg.openInvoice(link, status => { if (status === 'paid') { grant(p, sid); syncAccess() } else if (status === 'failed') toast('Оплата не прошла') });
+    } catch(e) { toast('Нет связи с сервером') } finally { $('#payBtn').disabled = false }
+  } else { grant(p, sid); setTimeout(() => toast('Демо-режим: оплата симулирована'), 2300) }
+};
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2200) }
+
+/* синхронизация покупок с сервером */
+function syncAccess(manual) {
+  if (!(SRV && tg && tg.initData)) { if (manual) toast('Покупки сохранены на этом устройстве'); return }
+  fetch('api/access', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({initData: tg.initData})}).then(r => r.json()).then(a => { st.bought = [...new Set([...(a.bought || []), ...st.bought])]; st.vip = Math.max(a.vip || 0, st.vip); persist(); if ($('#player').hidden) tab(tabNow); if (manual) toast('Покупки восстановлены') }).catch(() => manual && toast('Нет связи с сервером'));
+}
+
+async function init() {
+  try {
+    const r = await fetch('api/catalog', {cache: 'no-store'});
+    const j = await r.json();
+    if (Array.isArray(j.catalog)) {
+      SRV = true;
+      CATALOG = j.catalog.map(s => ({likes: '', video: [], g: 'Сериал', d: '', ...s, n: (s.video || []).length || s.n || 0})).filter(s => s.n > 0);
+      FREE = j.free ?? FREE;
+      Object.keys(PLANS).forEach(k => { if (j.plans && j.plans[k]) Object.assign(PLANS[k], {price: j.plans[k].price, days: j.plans[k].days}) });
+      TOP = (j.top && j.top.length ? j.top : CATALOG.map(s => s.id)).filter(byId).slice(0, 10);
+      hot.splice(0, hot.length, ...(CATALOG.filter(s => s.hot).length ? CATALOG.filter(s => s.hot) : CATALOG.slice(0, 3)));
+      genres.splice(1, genres.length, ...new Set(CATALOG.map(s => s.g)));
+    }
+  } catch(e) {}
+  tab('Home');
+  syncAccess();
+  const sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('s');
+  if (sp && byId(sp)) play(byId(sp));
+}
+init();
+}
+</script>
+</body>
+</html>
