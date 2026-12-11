@@ -20,6 +20,8 @@ const DIR = __dirname;
 const DATA = process.env.DATA_DIR || path.join(DIR, 'data');
 const UPLOADS = path.join(DATA, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
+// незавершённые загрузки старше суток — удаляем
+for (const f of fs.readdirSync(UPLOADS)) if (f.startsWith('.part-')) { const p = path.join(UPLOADS, f); try { if (Date.now() - fs.statSync(p).mtimeMs > 864e5) fs.unlinkSync(p); } catch (e) {} }
 
 /* ---------- хранилище (JSON-файл; для большой нагрузки замените на БД) ---------- */
 const DB_FILE = path.join(DATA, 'db.json');
@@ -226,14 +228,25 @@ http.createServer(async (req, res) => {
         db.settings = Object.assign(db.settings, j.settings || {});
         saveDb(); return json(res, 200, { ok: true });
       }
-      if (a === 'upload' && req.method === 'PUT') { // тело запроса = сам файл
+      if (a === 'upload') { // загрузка частями: ?id=…&offset=…&last=1, тело запроса = кусок файла
         const ext = (path.extname(url.searchParams.get('name') || '') || '.mp4').toLowerCase();
-        if (!TYPES[ext] || ext === '.html') return json(res, 400, { error: 'Только видео или картинки' });
-        const name = Date.now().toString(36) + crypto.randomBytes(4).toString('hex') + ext;
-        const out = fs.createWriteStream(path.join(UPLOADS, name));
+        if (!TYPES[ext] || ext === '.html') { req.resume(); return json(res, 400, { error: 'Только видео или картинки' }); }
+        const id = (url.searchParams.get('id') || '').replace(/[^\w-]/g, '').slice(0, 40);
+        const part = path.join(UPLOADS, '.part-' + (id || crypto.randomBytes(8).toString('hex')));
+        const size = () => { try { return fs.statSync(part).size; } catch (e) { return 0; } };
+        if (req.method === 'GET') return json(res, 200, { size: size() });           // для докачки после обрыва
+        if (req.method !== 'PUT') return json(res, 405, {});
+        const offset = +url.searchParams.get('offset') || 0, last = !id || url.searchParams.get('last') === '1';
+        if (offset !== size()) { req.resume(); return json(res, 409, { error: 'offset', size: size() }); }
+        const out = fs.createWriteStream(part, { flags: 'a' });
         req.pipe(out);
-        out.on('finish', () => json(res, 200, { url: '/uploads/' + name }));
+        req.on('aborted', () => out.end());
         out.on('error', e => json(res, 500, { error: String(e) }));
+        out.on('finish', () => {
+          if (!last) return json(res, 200, { size: size() });
+          const name = Date.now().toString(36) + crypto.randomBytes(4).toString('hex') + ext;
+          fs.rename(part, path.join(UPLOADS, name), e => e ? json(res, 500, { error: String(e) }) : json(res, 200, { url: '/uploads/' + name }));
+        });
         return;
       }
       if (a === 'autocut' && req.method === 'POST') {
