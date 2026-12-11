@@ -352,7 +352,7 @@ const contCard = s => { const p = st.prog[s.id]; return `<button class="card con
 /* ---------- главная ---------- */
 const hot = CATALOG.filter(s => s.hot);
 function renderHero() {
-  $('#hero').innerHTML = hot.map(s => `<div class="slide">${art(s)}<div class="shade"></div><div class="info"><div class="meta"><span class="hot">Хит</span><span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span><span>${FREE} бесплатно</span></div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="btns"><button class="cta" data-open="${s.id}">${PLAY}${st.prog[s.id] != null ? 'Продолжить' : 'Смотреть бесплатно'}</button><button class="ghost ${st.fav.includes(s.id) ? 'saved' : ''}" data-fav="${s.id}" aria-label="В список"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`).join('');
+  $('#hero').innerHTML = hot.map(s => `<div class="slide">${art(s)}${s.trailer ? `<video class="art" src="${esc(s.trailer)}" muted autoplay loop playsinline webkit-playsinline preload="metadata"></video>` : ''}<div class="shade"></div><div class="info"><div class="meta">${s.hot ? '<span class="hot">Хит</span>' : ''}<span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span><span>${FREE} бесплатно</span></div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="btns"><button class="cta" data-open="${s.id}">${PLAY}${st.prog[s.id] != null ? 'Продолжить' : 'Смотреть бесплатно'}</button><button class="ghost ${st.fav.includes(s.id) ? 'saved' : ''}" data-fav="${s.id}" aria-label="В список"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`).join('');
   $('#dots').innerHTML = hot.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
 }
 let heroI = 0, heroTouch = 0;

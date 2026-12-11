@@ -282,6 +282,26 @@ td.n{white-space:nowrap;font-weight:800}
 .drop.over{border-color:var(--acc);color:#fff}
 .upbar{height:6px;border-radius:3px;background:var(--card2);margin-top:10px;overflow:hidden}
 .upbar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.auto{border-radius:16px;padding:16px;margin:18px 0 6px;background:linear-gradient(135deg,#2a0f1e,#1a1222);border:1px solid #47203a}
+.auto>b{display:flex;align-items:center;gap:8px;font-size:16px}
+.auto>b svg{color:var(--acc)}
+.auto>p{color:#cfc4d6;font-size:14px;margin:4px 0 14px}
+.opt{margin-bottom:12px}
+.opt label{margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.08);font-size:13px;font-weight:700}
+.seg button.on{background:#fff;color:#000}
+.tg3{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 14px}
+.tg3 button{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;min-height:38px}
+.prog{background:rgba(0,0,0,.25);border-radius:12px;padding:12px}
+.prog b{display:flex;justify-content:space-between;font-size:14px;gap:10px}
+.prog b span{color:var(--mute);font-weight:600}
+.prog .upbar{margin-top:8px;height:8px}
+.prog p{margin:8px 0 0;color:var(--mute);font-size:13px}
+.hookb{display:inline-flex;align-items:center;gap:4px;color:var(--mute);font-size:12px;margin-left:8px}
+.hookb i{display:inline-block;width:34px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+.hookb i::after{content:"";display:block;height:100%;width:var(--h);background:var(--gold)}
+.pill.job{background:rgba(255,61,90,.18);color:#ff8a9b}
 .mf{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
 .mf .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,200%);background:#fff;color:#000;font-weight:700;padding:11px 16px;border-radius:12px;z-index:40;transition:.3s;font-size:14px;max-width:90%}
@@ -367,6 +387,19 @@ async function mock(path, opt) {
   if (path === 'payments') return {payments: D.payments.map(p => ({...p, name: D.users[p.user].first_name, username: D.users[p.user].username}))};
   if (path === 'grant') { const u = D.users[b.user]; if (b.days) u.vip = Math.max(Date.now(), u.vip) + b.days * 864e5; if (b.series && !u.bought.includes(b.series)) u.bought.push(b.series); if (b.revoke) { u.vip = 0; u.bought = [] } return {ok: true} }
   if (path === 'refund') { const p = D.payments.find(x => x.id === b.id); p.refunded = Date.now(); return {ok: true} }
+  if (path === 'autocut') { const j = {id: 'j' + Date.now(), series: b.series, state: 'run', stage: 'Анализирую видео', progress: 0, created: Date.now(), o: b}; (D.jobs = D.jobs || []).unshift(j); return {job: j} }
+  if (path === 'jobs') return {jobs: D.jobs || []};
+  if (path.startsWith('jobs/')) {
+    const j = (D.jobs || []).find(x => x.id === path.slice(5)); const f = Math.min(1, (Date.now() - j.created) / 9000);
+    if (j.state === 'run') { j.progress = f; j.stage = f < .15 ? 'Анализирую видео: звук, паузы, смены сцен' : f < .85 ? `Режу серию ${Math.ceil((f - .15) / .7 * 14)} из 14` : 'Собираю трейлер из лучших моментов' }
+    if (f >= 1 && j.state === 'run') {
+      const s = D.catalog.find(x => x.id === j.series); s.info = s.info || {};
+      for (let i = 1; i <= 14; i++) { const u = `/uploads/${s.id}-auto-${String(i).padStart(3, '0')}.mp4`; s.video.push(u); s.info[u] = {dur: Math.round(j.o.target * (.75 + Math.random() * .6)), hook: Math.round(35 + Math.random() * 65)} }
+      if (j.o.trailer) s.trailer = '/uploads/demo-trailer.mp4';
+      j.state = 'done'; j.stage = 'Готово'; j.result = {episodes: 14, trailer: !!j.o.trailer, poster: false, duration: 14 * j.o.target};
+    }
+    return {job: j};
+  }
   if (path === 'broadcast') return {sent: Object.keys(D.users).length - 2, total: Object.keys(D.users).length};
   return {};
 }
@@ -453,11 +486,15 @@ async function drawDash() {
 $('#refresh').onclick = () => drawDash().then(() => toast('Обновлено'));
 
 /* ---------- сериалы ---------- */
+let seriesT;
 async function drawSeries() {
   const q = $('#sq').value.trim().toLowerCase(), f = $('#sf').value;
-  const st = (await api('stats')).bySeries;
+  const [st, c, jb] = await Promise.all([api('stats').then(x => x.bySeries), api('catalog'), api('jobs')]);
+  CAT = c.catalog; JOBS = jb.jobs;
+  const jobOf = id => JOBS.find(j => j.series === id && (j.state === 'run' || j.state === 'queued'));
+  clearTimeout(seriesT); if (JOBS.some(j => j.state === 'run' || j.state === 'queued')) seriesT = setTimeout(() => { if (!$('#v-series').hidden && $('#veil').hidden) drawSeries() }, 3000);
   const list = CAT.filter(s => (!q || (s.t + ' ' + s.g).toLowerCase().includes(q)) && (!f || (f === 'pub') === (s.published !== false)));
-  $('#slist').innerHTML = list.length ? list.map(s => `<div class="srow"><div class="thumb">${art(s)}</div><div><b>${esc(s.t)}</b><div class="m"><span>${esc(s.g)}</span><span>${(s.video || []).length} серий</span><span>${nf(st[s.id] || 0)} ${STAR}</span></div><div class="pills"><span class="pill ${s.published !== false ? 'on' : ''}">${s.published !== false ? 'Опубликован' : 'Черновик'}</span>${s.hot ? '<span class="pill hot">Хит</span>' : ''}${s.fresh ? '<span class="pill new">Новинка</span>' : ''}</div></div><div class="acts"><button class="btn s" data-pub="${esc(s.id)}">${s.published !== false ? 'Скрыть' : 'Опубликовать'}</button><button class="btn s p" data-edit="${esc(s.id)}">Изменить</button></div></div>`).join('') : `<div class="empty">${CAT.length ? 'Ничего не найдено' : 'Каталог пуст. Нажмите «Новый сериал», чтобы добавить первый.'}</div>`;
+  $('#slist').innerHTML = list.length ? list.map(s => `<div class="srow"><div class="thumb">${art(s)}</div><div><b>${esc(s.t)}</b><div class="m"><span>${esc(s.g)}</span><span>${(s.video || []).length} серий</span><span>${nf(st[s.id] || 0)} ${STAR}</span></div><div class="pills"><span class="pill ${s.published !== false ? 'on' : ''}">${s.published !== false ? 'Опубликован' : 'Черновик'}</span>${s.hot ? '<span class="pill hot">Хит</span>' : ''}${s.fresh ? '<span class="pill new">Новинка</span>' : ''}${s.trailer ? '<span class="pill">Трейлер</span>' : ''}${jobOf(s.id) ? `<span class="pill job">Нарезается ${Math.round(jobOf(s.id).progress * 100)}%</span>` : ''}</div></div><div class="acts"><button class="btn s" data-pub="${esc(s.id)}">${s.published !== false ? 'Скрыть' : 'Опубликовать'}</button><button class="btn s p" data-edit="${esc(s.id)}">Изменить</button></div></div>`).join('') : `<div class="empty">${CAT.length ? 'Ничего не найдено' : 'Каталог пуст. Нажмите «Новый сериал», чтобы добавить первый.'}</div>`;
 }
 $('#sq').oninput = drawSeries; $('#sf').onchange = drawSeries;
 const saveCat = () => api('catalog', {method: 'PUT', body: {catalog: CAT}});
@@ -480,10 +517,10 @@ function ask(title, text, okTxt, danger) {
 }
 
 let E = null;
-function editSeries(s) {
-  E = s ? JSON.parse(JSON.stringify(s)) : {id: '', t: '', g: '', d: '', m: 'love', c: ['#ff4d6d', '#3a0ca3'], poster: '', video: [], hot: false, fresh: true, published: false, created: Date.now(), _new: 1};
+function editSeries(s, keep) {
+  E = keep ? s : s ? JSON.parse(JSON.stringify(s)) : {id: '', t: '', g: '', d: '', m: 'love', c: ['#ff4d6d', '#3a0ca3'], poster: '', video: [], hot: false, fresh: true, published: false, created: Date.now(), _new: 1};
   const genres = [...new Set(CAT.map(x => x.g).filter(Boolean))];
-  modal(`<div class="mh"><h2>${s ? 'Изменить сериал' : 'Новый сериал'}</h2><button class="x" data-close aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  modal(`<div class="mh"><h2>${s && !s._new ? 'Изменить сериал' : 'Новый сериал'}</h2><button class="x" data-close aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
   <div class="pvw"><div class="thumb" id="eThumb"></div><div>
     <label>Постер</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="btn s" style="margin:0;color:#fff">Загрузить картинку<input type="file" accept="image/*" id="ePoster" hidden></label><button class="btn s" id="eNoPoster" ${E.poster ? '' : 'hidden'}>Убрать картинку</button></div>
@@ -491,13 +528,23 @@ function editSeries(s) {
   </div></div>
   <div class="fg"><div><label for="eT">Название</label><input id="eT" value="${esc(E.t)}" maxlength="60"></div><div><label for="eG">Жанр</label><input id="eG" value="${esc(E.g)}" list="gl" maxlength="30"><datalist id="gl">${genres.map(g => `<option value="${esc(g)}">`).join('')}</datalist></div><div class="w"><label for="eD">Описание</label><textarea id="eD" maxlength="300" style="min-height:80px">${esc(E.d)}</textarea></div></div>
   <div class="chk">${[['published', 'Опубликован'], ['hot', 'Хит (в баннере)'], ['fresh', 'Новинка']].map(([k, l]) => `<button data-flag="${k}"><span class="sw ${(k === 'published' ? E[k] !== false : E[k]) ? 'on' : ''}"></span>${l}</button>`).join('')}</div>
+  <div class="auto"><b><svg class="i" viewBox="0 0 24 24"><path d="M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>Авто-нарезка полного сериала</b>
+   <p>Загрузите весь сериал одним файлом. Серии разрежутся по паузам и сменам сцен, и каждая закончится на напряжённом моменте. Из лучших кадров соберутся трейлер и постер.</p>
+   <div id="aOpts">
+    <div class="opt"><label>Длина серии</label><div class="seg" id="aLen"><button data-v="60">~1 мин</button><button data-v="90" class="on">~1,5 мин</button><button data-v="120">~2 мин</button><button data-v="180">~3 мин</button></div></div>
+    <div class="opt"><label>Если видео горизонтальное</label><div class="seg" id="aFmt"><button data-v="crop" class="on">9:16, обрезать края</button><button data-v="blur">9:16 с размытым фоном</button><button data-v="keep">Как в оригинале</button></div></div>
+    <div class="tg3">${[['trailer','Трейлер из лучших моментов',1],['poster','Постер из лучшего кадра',!E.poster],['removeSource','Удалить исходник после',1]].map(([k,l,on]) => `<button data-ao="${k}"><span class="sw ${on ? 'on' : ''}"></span>${l}</button>`).join('')}</div>
+    <label class="btn p" style="margin:0;color:#fff;width:100%">Выбрать файл и нарезать<input type="file" accept="video/*" id="aFile" hidden></label>
+   </div>
+   <div class="prog" id="aProg" hidden><b><span id="aStage"></span><em id="aPct" style="font-style:normal"></em></b><div class="upbar"><i id="aBar"></i></div><p id="aNote">Можно закрыть окно — нарезка продолжится на сервере.</p></div>
+  </div>
   <div class="eph"><h3>Серии <small style="color:var(--mute);font-weight:600" id="eCnt"></small></h3><button class="btn s" id="eUrl">Добавить по ссылке</button><label class="btn s p" style="margin:0;color:#fff">Загрузить видео<input type="file" accept="video/*" multiple id="eVid" hidden></label></div>
   <div class="eplist" id="eList"></div>
   <div class="drop" id="eDrop">Перетащите сюда файлы серий (.mp4, вертикальные 9:16). Порядок — по имени файла: 01.mp4, 02.mp4…</div>
   <div class="upbar" id="eUp" hidden><i></i></div>
   <div class="mf">${s ? '<button class="btn d" id="eDel">Удалить сериал</button><span class="sp"></span>' : ''}<button class="btn" data-close>Отмена</button><button class="btn p" id="eSave">Сохранить</button></div>`);
   const thumb = () => $('#eThumb').innerHTML = art(E);
-  const list = () => { $('#eCnt').textContent = E.video.length ? `· ${E.video.length}` : ''; $('#eList').innerHTML = E.video.length ? E.video.map((v, i) => `<div class="eprow"><b>${i + 1}</b><span title="${esc(v)}">${esc(decodeURIComponent(v.split('/').pop()))}</span><div class="acts"><button data-up="${i}" aria-label="Выше"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-dn="${i}" aria-label="Ниже"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-rm="${i}" aria-label="Удалить"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`).join('') : '<p class="empty" style="padding:14px">Серий пока нет</p>' };
+  const list = () => { $('#eCnt').textContent = E.video.length ? `· ${E.video.length}` : ''; $('#eList').innerHTML = E.video.length ? E.video.map((v, i) => `<div class="eprow"><b>${i + 1}</b><span title="${esc(v)}">${E.info && E.info[v] ? `${fmtT(E.info[v].dur)}<span class="hookb" title="Насколько напряжён конец серии"><i style="--h:${E.info[v].hook}%"></i>крючок</span>` : esc(decodeURIComponent(v.split('/').pop()))}</span><div class="acts"><button data-up="${i}" aria-label="Выше"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-dn="${i}" aria-label="Ниже"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-rm="${i}" aria-label="Удалить"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`).join('') : '<p class="empty" style="padding:14px">Серий пока нет</p>' };
   thumb(); list();
   $('#eMot').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; E.m = b.dataset.m; $$('#eMot button').forEach(x => x.classList.toggle('on', x === b)); thumb() };
   $('#eC1').oninput = e => { E.c[0] = e.target.value; thumb() }; $('#eC2').oninput = e => { E.c[1] = e.target.value; thumb() };
@@ -524,16 +571,61 @@ function editSeries(s) {
   const dz = $('#eDrop');
   dz.ondragover = e => { e.preventDefault(); dz.classList.add('over') }; dz.ondragleave = () => dz.classList.remove('over');
   dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); addFiles(e.dataTransfer.files) };
-  $('#eSave').onclick = async () => {
+  const commit = async () => {
     E.t = $('#eT').value.trim(); E.g = $('#eG').value.trim() || 'Сериал'; E.d = $('#eD').value.trim();
-    if (!E.t) { toast('Введите название'); $('#eT').focus(); return }
-    if (E.published !== false && !E.video.length) { toast('Добавьте хотя бы одну серию или сохраните как черновик'); return }
+    if (!E.t) { toast('Введите название'); $('#eT').focus(); return false }
     if (!E.id) { let base = translit(E.t) || 'serial', id = base, k = 2; while (CAT.some(x => x.id === id)) id = base + k++; E.id = id }
     const isNew = E._new; delete E._new; E.n = E.video.length;
     if (isNew) CAT.unshift(E); else CAT[CAT.findIndex(x => x.id === E.id)] = E;
-    try { await saveCat(); closeModal(); toast('Сохранено'); drawSeries() } catch(err) { toast(err.message) }
+    await saveCat(); return true;
   };
+  $('#eSave').onclick = async () => {
+    if (E.published !== false && !E.video.length) { toast('Добавьте хотя бы одну серию или сохраните как черновик'); return }
+    try { if (await commit()) { closeModal(); toast('Сохранено'); drawSeries() } } catch(err) { toast(err.message) }
+  };
+  /* авто-нарезка */
+  const AO = {target: 90, format: 'crop', trailer: true, poster: !E.poster, removeSource: true};
+  const seg = (id, key) => $(id).onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; AO[key] = key === 'target' ? +b.dataset.v : b.dataset.v; $$(id + ' button').forEach(x => x.classList.toggle('on', x === b)) };
+  seg('#aLen', 'target'); seg('#aFmt', 'format');
+  $$('[data-ao]').forEach(b => b.onclick = () => { const k = b.dataset.ao; AO[k] = !AO[k]; b.firstChild.classList.toggle('on', AO[k]) });
+  const prog = (stage, f) => { $('#aOpts').hidden = true; $('#aProg').hidden = false; $('#aStage').textContent = stage; $('#aPct').textContent = Math.round(f * 100) + '%'; $('#aBar').style.width = f * 100 + '%' };
+  $('#aFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      if (!E.video.length && E._new) E.published = false;
+      if (!await commit()) return;
+      prog('Загружаю файл на сервер', 0);
+      const up = await upload(f, p => prog(`Загружаю файл (${(f.size / 1048576).toFixed(0)} МБ)`, p));
+      const {job} = await api('autocut', {method: 'POST', body: {series: E.id, file: up.url, ...AO}});
+      watchJob(job.id, E.id);
+    } catch(err) { toast(err.message); $('#aOpts').hidden = false; $('#aProg').hidden = true }
+  };
+  const running = JOBS.find(j => j.series === E.id && (j.state === 'run' || j.state === 'queued'));
+  if (running) watchJob(running.id, E.id);
   if (s) $('#eDel').onclick = async () => { if (await ask('Удалить сериал?', `«${s.t}» исчезнет из приложения. Купившие его сохранят запись в оплатах.`, 'Удалить', 1)) { CAT = CAT.filter(x => x.id !== s.id); SET.top = SET.top.filter(x => x !== s.id); await saveCat(); toast('Сериал удалён'); drawSeries() } else editSeries(s) };
+}
+function fmtT(s) { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
+let JOBS = [];
+const WATCH = new Set();
+function watchJob(id, sid) {
+  if (WATCH.has(id)) return; WATCH.add(id);
+  const tick = async () => {
+    let j; try { j = (await api('jobs/' + id)).job } catch(e) { return setTimeout(tick, 4000) }
+    JOBS = JOBS.filter(x => x.id !== j.id).concat(j);
+    if (j.state === 'done' || j.state === 'error') WATCH.delete(id);
+    const here = () => !$('#veil').hidden && E && E.id === sid && $('#aProg');
+    if (j.state === 'error') { if (here()) { $('#aStage').textContent = 'Ошибка: ' + j.error; $('#aPct').textContent = ''; $('#aOpts').hidden = false } toast('Нарезка не удалась: ' + j.error); return }
+    if (j.state !== 'done') { if (here()) { $('#aOpts').hidden = true; $('#aProg').hidden = false; $('#aStage').textContent = j.stage; $('#aPct').textContent = Math.round(j.progress * 100) + '%'; $('#aBar').style.width = j.progress * 100 + '%' } return setTimeout(tick, 2000) }
+    const c = await api('catalog'); CAT = c.catalog;
+    const fresh = CAT.find(x => x.id === sid);
+    toast(`Готово: ${j.result.episodes} серий${j.result.trailer ? ', трейлер' : ''}${j.result.poster ? ', постер' : ''}`);
+    if (here() && fresh) {
+      Object.assign(E, {video: fresh.video, info: fresh.info, trailer: fresh.trailer, poster: fresh.poster, n: fresh.n});
+      editSeries(E, true);
+      $('#aStage').textContent = `Готово: ${j.result.episodes} серий из ${fmtT(j.result.duration)} видео`; $('#aPct').textContent = '100%'; $('#aBar').style.width = '100%'; $('#aNote').textContent = 'Проверьте серии ниже и нажмите «Сохранить», чтобы опубликовать.'; $('#aOpts').hidden = true; $('#aProg').hidden = false;
+    } else if (!$('#v-series').hidden && $('#veil').hidden) drawSeries();
+  };
+  tick();
 }
 function translit(t) { const m = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'c',ч:'ch',ш:'sh',щ:'sh',ы:'y',э:'e',ю:'yu',я:'ya',ә:'a',ғ:'g',қ:'q',ң:'n',ө:'o',ұ:'u',ү:'u',һ:'h',і:'i'}; return t.toLowerCase().split('').map(c => m[c] ?? c).join('').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) }
 

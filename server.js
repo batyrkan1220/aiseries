@@ -10,6 +10,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { autocut } = require('./cutter');
 
 const TOKEN = process.env.BOT_TOKEN || '';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
@@ -89,6 +90,33 @@ function sendFile(req, res, file) {
   });
 }
 const readBody = req => new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 2e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
+
+/* ---------- автонарезка: очередь, по одной задаче (кодирование нагружает процессор) ---------- */
+const jobs = {};
+let queue = Promise.resolve();
+function startCut(o) {
+  const job = { id: crypto.randomBytes(6).toString('hex'), series: o.series, state: 'queued', stage: 'В очереди', progress: 0, created: Date.now() };
+  jobs[job.id] = job;
+  queue = queue.then(async () => {
+    job.state = 'run';
+    const src = path.join(UPLOADS, path.basename(o.file));
+    try {
+      const r = await autocut(src, { target: o.target, format: o.format, trailer: o.trailer, poster: o.poster, outDir: UPLOADS, prefix: o.series + '-' + Date.now().toString(36) },
+        (stage, f) => { job.stage = stage; job.progress = f; });
+      const s = db.catalog.find(x => x.id === o.series);
+      if (s) {
+        s.video = s.video || []; s.info = s.info || {};
+        r.episodes.forEach(e => { const u = '/uploads/' + e.file; s.video.push(u); s.info[u] = { dur: e.dur, hook: e.hook }; });
+        if (r.trailer) s.trailer = '/uploads/' + r.trailer;
+        if (r.poster) s.poster = '/uploads/' + r.poster;
+        s.n = s.video.length; saveDb();
+      }
+      if (o.removeSource) fs.unlink(src, () => {});
+      Object.assign(job, { state: 'done', stage: 'Готово', progress: 1, result: { episodes: r.episodes.length, trailer: !!r.trailer, poster: !!r.poster, duration: r.duration } });
+    } catch (e) { Object.assign(job, { state: 'error', stage: 'Ошибка', error: e.message }); console.error(e); }
+  });
+  return job;
+}
 
 /* ---------- статистика для админки ---------- */
 function stats() {
@@ -206,6 +234,15 @@ http.createServer(async (req, res) => {
         out.on('error', e => json(res, 500, { error: String(e) }));
         return;
       }
+      if (a === 'autocut' && req.method === 'POST') {
+        const j = await readBody(req);
+        if (!db.catalog.some(x => x.id === j.series)) return json(res, 400, { error: 'Сначала сохраните сериал' });
+        if (!/^\/uploads\/[\w.-]+$/.test(j.file || '') || !fs.existsSync(path.join(UPLOADS, path.basename(j.file)))) return json(res, 400, { error: 'Файл не найден' });
+        const job = startCut({ series: j.series, file: j.file, target: Math.max(30, Math.min(300, +j.target || 90)), format: ['crop', 'blur', 'keep'].includes(j.format) ? j.format : 'crop', trailer: j.trailer !== false, poster: !!j.poster, removeSource: j.removeSource !== false });
+        return json(res, 200, { job });
+      }
+      if (a === 'jobs') return json(res, 200, { jobs: Object.values(jobs).sort((x, y) => y.created - x.created).slice(0, 30) });
+      if (a.startsWith('jobs/')) { const job = jobs[a.slice(5)]; return job ? json(res, 200, { job }) : json(res, 404, { error: 'Задача не найдена' }); }
       if (a === 'users') {
         const spent = {}; db.payments.filter(x => !x.refunded).forEach(x => spent[x.user] = (spent[x.user] || 0) + x.amount);
         return json(res, 200, { users: Object.values(db.users).map(u => ({ ...u, spent: spent[u.id] || 0 })).sort((x, y) => y.last - x.last) });
