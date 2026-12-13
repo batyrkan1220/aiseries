@@ -10,6 +10,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 const { autocut } = require('./cutter');
 
 const TOKEN = process.env.BOT_TOKEN || '';
@@ -43,8 +44,10 @@ const DEFAULT = {
 };
 let db = DEFAULT;
 try { db = Object.assign({}, DEFAULT, JSON.parse(fs.readFileSync(DB_FILE))); } catch (e) {}
-let saveT;
-const saveDb = () => { clearTimeout(saveT); saveT = setTimeout(() => fs.writeFile(DB_FILE + '.tmp', JSON.stringify(db), () => fs.rename(DB_FILE + '.tmp', DB_FILE, () => {})), 300); };
+let saveT, dbv = 0, BOT = '';
+// секрет для подписи ссылок на видео: хранится в базе, не в настройках (настройки видит админка)
+if (!db.secret) db.secret = crypto.randomBytes(24).toString('hex');
+const saveDb = () => { dbv++; clearTimeout(saveT); saveT = setTimeout(() => fs.writeFile(DB_FILE + '.tmp', JSON.stringify(db), () => fs.rename(DB_FILE + '.tmp', DB_FILE, () => {})), 300); };
 
 const tg = (method, body) => fetch(`https://api.telegram.org/bot${TOKEN}/${method}`, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -80,19 +83,51 @@ const isAdmin = req => {
 /* ---------- ответы ---------- */
 const json = (res, code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
 const TYPES = { '.html': 'text/html; charset=utf-8', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
-function sendFile(req, res, file) {
+function sendFile(req, res, file, extra = {}) {
   fs.stat(file, (err, s) => {
     if (err || !s.isFile()) return json(res, 404, { error: 'not found' });
     const type = TYPES[path.extname(file).toLowerCase()] || 'application/octet-stream';
     const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
     if (range) { // видео отдаём кусками — нужно для iPhone и перемотки
       const start = range[1] ? +range[1] : 0, end = range[2] ? Math.min(+range[2], s.size - 1) : s.size - 1;
-      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${s.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+      res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${s.size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1, ...extra });
       return fs.createReadStream(file, { start, end }).pipe(res);
     }
-    res.writeHead(200, { 'Content-Type': type, 'Content-Length': s.size, 'Accept-Ranges': 'bytes', 'Cache-Control': type.startsWith('text/html') ? 'no-cache' : 'public, max-age=604800' });
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': s.size, 'Accept-Ranges': 'bytes', 'Cache-Control': type.startsWith('text/html') ? 'no-cache' : 'public, max-age=604800', ...extra });
     fs.createReadStream(file).pipe(res);
   });
+}
+/* ---------- защита видео: серии отдаются только по подписанной ссылке на 3 часа ---------- */
+const sign = (f, e) => crypto.createHmac('sha256', db.secret).update(f + '|' + e).digest('base64url').slice(0, 32);
+const signed = f => { const e = Math.floor(Date.now() / 1000) + 3 * 3600; return `/v/${encodeURIComponent(f)}?e=${e}&s=${sign(f, e)}`; };
+let epCache = { v: -1, set: null };
+const epFiles = () => { if (epCache.v !== dbv) { const set = new Set(); db.catalog.forEach(s => (s.video || []).forEach(u => { const f = fileOf(u); if (f) set.add(f); })); epCache = { v: dbv, set }; } return epCache.set; };
+// каталог для зрителя: без ссылок на файлы серий
+function publicCat() {
+  const catalog = db.catalog.filter(s => s.published !== false).map(s => {
+    const { video, info, src, ...rest } = s;
+    const n = (video || []).length || s.n || 0;
+    const eps = (video || []).map(u => { const i = (info || {})[u] || {}; return { dur: i.dur, in: i.in, out: i.out }; });
+    return { ...rest, n, eps };
+  }).filter(s => s.n > 0);
+  const S = db.settings;
+  return { catalog, plans: S.plans, free: S.free, top: S.top, kzt: S.kzt || 8.7, logo: S.logo === 'none' ? '' : (S.logo || '/logo.png'), logoBox: S.logoBox,
+    bot: BOT, app: S.app || '', support: S.support || '', tg: !!TOKEN };
+}
+// Mini App: каталог вшит прямо в страницу (без второго запроса), сжатие gzip
+let htmlCache = {};
+function sendIndex(req, res) {
+  const built = path.join(DIR, 'dist', 'index.html'), file = fs.existsSync(built) ? built : path.join(DIR, 'index.html');
+  const key = fs.statSync(file).mtimeMs + ':' + dbv;
+  if (htmlCache.key !== key) {
+    const boot = JSON.stringify(publicCat()).replace(/</g, '\\u003c');
+    const html = fs.readFileSync(file, 'utf8').replace(/<script id="?boot"?[^>]*>[^<]*<\/script>/, () => `<script id="boot" type="application/json">${boot}</script>`);
+    htmlCache = { key, raw: Buffer.from(html), gz: zlib.gzipSync(html, { level: 9 }) };
+  }
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || ''), body = gz ? htmlCache.gz : htmlCache.raw;
+  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-cache', Vary: 'Accept-Encoding',
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', ...(gz ? { 'Content-Encoding': 'gzip' } : {}) });
+  res.end(body);
 }
 const readBody = req => new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 2e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
 
@@ -168,16 +203,39 @@ http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     // страницы
-    if (req.method === 'GET' && (p === '/' || p === '/index.html')) return sendFile(req, res, path.join(DIR, 'index.html'));
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) return sendIndex(req, res);
     if (req.method === 'GET' && (p === '/admin' || p === '/admin.html')) return sendFile(req, res, path.join(DIR, 'admin.html'));
     if (req.method === 'GET' && p === '/logo.png') return sendFile(req, res, path.join(DIR, 'logo.png'));
-    if (req.method === 'GET' && p.startsWith('/uploads/')) return sendFile(req, res, path.join(UPLOADS, path.basename(decodeURIComponent(p))));
+    if (req.method === 'GET' && p.startsWith('/uploads/')) { // постеры, трейлеры, логотип — открыто; серии — только через /v/
+      const f = path.basename(decodeURIComponent(p));
+      if (f.startsWith('.') || epFiles().has(f)) return json(res, 403, { error: 'forbidden' });
+      return sendFile(req, res, path.join(UPLOADS, f));
+    }
+    if (req.method === 'GET' && p.startsWith('/v/')) {
+      const f = path.basename(decodeURIComponent(p.slice(3))), e = +url.searchParams.get('e'), s = url.searchParams.get('s') || '';
+      const ok = e > Date.now() / 1000 && s.length === 32 && crypto.timingSafeEqual(Buffer.from(s), Buffer.from(sign(f, e)));
+      // ссылку нельзя открыть отдельной вкладкой браузера — только внутри плеера
+      if (!ok || req.headers['sec-fetch-dest'] === 'document') return json(res, 403, { error: 'forbidden' });
+      return sendFile(req, res, path.join(UPLOADS, f), { 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' });
+    }
+    // ссылки на серии: только тем, кому серия доступна (бесплатная, куплен сериал или безлимит)
+    if (p === '/api/play' && req.method === 'POST') {
+      const j = await readBody(req), s = db.catalog.find(x => x.id === j.id && x.published !== false);
+      if (!s) return json(res, 404, { error: 'not found' });
+      let rec = null;
+      if (TOKEN) { const u = userFrom(j.initData); if (!u) return json(res, 403, { error: 'bad initData' }); rec = db.users[u.id]; }
+      const full = rec && ((rec.bought || []).includes(s.id) || (rec.vip || 0) > Date.now()), free = db.settings.free ?? 5;
+      const urls = {}; let locked = false;
+      for (const i of [].concat(j.eps || []).slice(0, 4)) {
+        const k = +i; if (!(k >= 0 && k < (s.video || []).length)) continue;
+        if (k >= free && !full) { locked = true; continue; }
+        const v = s.video[k], f = fileOf(v); urls[k] = f ? signed(f) : v;
+      }
+      return json(res, 200, { urls, locked });
+    }
 
     // публичный каталог для Mini App
-    if (p === '/api/catalog') {
-      const catalog = db.catalog.filter(s => s.published !== false).map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
-      return json(res, 200, { catalog, plans: db.settings.plans, free: db.settings.free, top: db.settings.top, kzt: db.settings.kzt || 8.7, logo: db.settings.logo === 'none' ? '' : (db.settings.logo || '/logo.png'), logoBox: db.settings.logoBox });
-    }
+    if (p === '/api/catalog') return json(res, 200, publicCat());
 
     // Mini App: кто я и что куплено
     if (p === '/api/access' && req.method === 'POST') {
@@ -337,6 +395,7 @@ http.createServer(async (req, res) => {
   } catch (e) { console.error(e); json(res, 500, { error: 'server error' }); }
 }).listen(PORT, async () => {
   console.log('Сервер на порту ' + PORT);
+  if (TOKEN) tg('getMe', {}).then(r => { if (r.ok) { BOT = r.result.username; dbv++; } });
   if (!ADMIN_PASSWORD) console.warn('ВНИМАНИЕ: ADMIN_PASSWORD не задан — админка открыта всем, кто знает ссылку');
   if (TOKEN && PUBLIC_URL) {
     const r = await tg('setWebhook', { url: PUBLIC_URL + '/webhook', allowed_updates: ['message', 'pre_checkout_query'] });
