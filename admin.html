@@ -157,8 +157,9 @@ aside .sp{flex:1}
 .sw.on::after{left:21px}
 </style>
 <section id="v-series" hidden>
-  <div class="head"><h1>Сериалы</h1><button class="btn p" id="addSeries"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый сериал</button></div>
+  <div class="head"><h1>Сериалы</h1><label class="btn" style="margin:0;color:#fff" title="Папка с сериями, trailer.mp4, poster.jpg и serii.json"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v6M9 14l3-3 3 3"/></svg>Импорт папки<input type="file" id="impDir" webkitdirectory directory multiple hidden></label><button class="btn p" id="addSeries"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Новый сериал</button></div>
   <div class="tools"><input id="sq" type="search" placeholder="Поиск по названию"><select id="sf"><option value="">Все</option><option value="pub">Опубликованные</option><option value="draft">Черновики</option></select></div>
+  <div class="dropall" id="dropAll"><b>Перетащите сюда папку с готовыми сериями</b><span>Можно сразу несколько папок. Серии загрузятся по порядку, вместе с трейлером, постером и отметками «крючок» из serii.json.</span></div>
   <div class="slist" id="slist"></div>
 </section>
 
@@ -303,6 +304,17 @@ td.n{white-space:nowrap;font-weight:800}
 .hookb i{display:inline-block;width:34px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
 .hookb i::after{content:"";display:block;height:100%;width:var(--h);background:var(--gold)}
 .pill.job{background:rgba(255,61,90,.18);color:#ff8a9b}
+.dropall{border:2px dashed var(--line);border-radius:14px;padding:16px;margin:0 0 14px;color:var(--mute);font-size:14px;display:grid;gap:2px;text-align:center}
+.dropall b{color:#fff}
+.dropall.over,.drag-on .dropall{border-color:var(--acc);background:rgba(255,61,90,.06)}
+.imp{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;background:var(--card2);border-radius:14px;padding:12px;margin-bottom:10px}
+.imp .thumb{width:72px}
+.imp .fg{margin:0 0 6px}
+.imp .m{color:var(--mute);font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.imp .m b{color:#fff;font-weight:700}
+.imp.off{opacity:.45}
+.imp .inc{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;min-height:36px}
+.ok{color:#4ad991}.warn{color:var(--gold)}
 .mf{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
 .mf .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,200%);background:#fff;color:#000;font-weight:700;padding:11px 16px;border-radius:12px;z-index:40;transition:.3s;font-size:14px;max-width:90%}
@@ -525,10 +537,113 @@ $('#slist').onclick = async e => {
 };
 $('#addSeries').onclick = () => editSeries(null);
 
+/* ---------- импорт готовых папок ---------- */
+const VID = /\.(mp4|mov|webm|m4v)$/i, IMGX = /\.(jpe?g|png|webp)$/i;
+const EPNAME = /^(seria|серия|episode|ep|s)?[\s_-]*\d{1,4}\.(mp4|mov|webm|m4v)$/i;
+const fmtMB = b => b > 1073741824 ? (b / 1073741824).toFixed(2) + ' ГБ' : Math.round(b / 1048576) + ' МБ';
+const relPath = f => f._path || f.webkitRelativePath || f.name;
+async function walkEntry(entry, prefix) {
+  if (entry.isFile) return [await new Promise((ok, no) => entry.file(f => { f._path = prefix + f.name; ok(f) }, no))];
+  if (!entry.isDirectory) return [];
+  const rd = entry.createReader(), all = [];
+  for (;;) { const b = await new Promise((ok, no) => rd.readEntries(ok, no)); if (!b.length) break; all.push(...b) }
+  const out = []; for (const e of all) out.push(...await walkEntry(e, prefix + entry.name + '/')); return out;
+}
+async function groupFolders(files) {
+  const by = {};
+  [...files].filter(f => !f.name.startsWith('.')).forEach(f => { const p = relPath(f).split('/'); p.pop(); const k = p.join('/'); (by[k] = by[k] || []).push(f) });
+  const groups = [];
+  for (const [dir, fs] of Object.entries(by)) {
+    const manifest = fs.find(f => /^serii\.json$/i.test(f.name));
+    const vids = fs.filter(f => VID.test(f.name) && !/^trailer\./i.test(f.name));
+    const eps = (manifest ? vids : vids.filter(f => EPNAME.test(f.name))).sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
+    if (!eps.length) continue;
+    let info = {};
+    if (manifest) { try { JSON.parse(await manifest.text()).forEach(x => info[x.file] = {dur: x.dur, hook: x.hook}) } catch(e) {} }
+    const folder = dir.split('/').pop() || 'Новый сериал';
+    groups.push({dir, title: folder.replace(/\s*[—–-]\s*серии\s*$/i, '').trim() || folder, eps, info,
+      trailer: fs.find(f => /^trailer\.(mp4|mov|webm|m4v)$/i.test(f.name)),
+      poster: fs.find(f => /^poster\./i.test(f.name) && IMGX.test(f.name)) || fs.find(f => IMGX.test(f.name)), on: true});
+  }
+  return groups.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
+}
+async function openImport(files) {
+  const c = await api('catalog'); CAT = c.catalog;
+  const G = await groupFolders(files);
+  if (!G.length) { toast('В папке нет серий: нужны файлы вида seria-001.mp4 или serii.json'); return }
+  const same = g => CAT.find(s => s.t.trim().toLowerCase() === g.title.trim().toLowerCase());
+  const genres = [...new Set(CAT.map(x => x.g).filter(Boolean))];
+  const card = (g, i) => { const ex = same(g), have = ex ? g.eps.filter(f => (ex.src || {})[f.name]).length : 0, size = g.eps.reduce((a, f) => a + f.size, 0) + (g.trailer ? g.trailer.size : 0);
+    return `<div class="imp ${g.on ? '' : 'off'}" data-g="${i}"><div class="thumb">${g.poster ? `<img src="${URL.createObjectURL(g.poster)}" alt="">` : art({c: ['#ff4d6d', '#3a0ca3'], m: 'love'})}</div><div>
+      <div class="fg"><div><label for="it${i}">Название</label><input id="it${i}" value="${esc(g.title)}" maxlength="60"></div><div><label for="ig${i}">Жанр</label><input id="ig${i}" value="${esc(ex ? ex.g : '')}" list="igl" maxlength="30" placeholder="Например, Мелодрама"></div></div>
+      <div class="m"><span><b>${g.eps.length}</b> серий</span><span>${fmtMB(size)}</span><span class="${g.trailer ? 'ok' : ''}">${g.trailer ? 'трейлер ✓' : 'без трейлера'}</span><span class="${g.poster ? 'ok' : ''}">${g.poster ? 'постер ✓' : 'без постера'}</span><span class="${Object.keys(g.info).length ? 'ok' : ''}">${Object.keys(g.info).length ? 'крючки ✓' : 'без serii.json'}</span></div>
+      ${ex ? `<div class="m warn" style="margin-top:4px">Такой сериал уже есть: ${have ? `загружено ${have} из ${g.eps.length}, продолжим с места остановки` : 'серии добавятся в него'}</div>` : ''}
+      <button class="inc" data-inc="${i}"><span class="sw ${g.on ? 'on' : ''}"></span>Загружать</button></div></div>` };
+  let pub = true;
+  modal(`<div class="mh"><h2>Импорт: ${G.length === 1 ? 'один сериал' : G.length + ' сериала(ов)'}</h2><button class="x" data-close aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+    <datalist id="igl">${genres.map(g => `<option value="${esc(g)}">`).join('')}</datalist>
+    <div id="impList">${G.map(card).join('')}</div>
+    <div class="chk"><button id="impPub"><span class="sw on"></span>Опубликовать сразу после загрузки</button></div>
+    <div class="prog" id="impProg" hidden><b><span id="impStage"></span><em id="impPct" style="font-style:normal"></em></b><div class="upbar"><i id="impBar"></i></div><p id="impNote">Не закрывайте вкладку. Если связь прервётся, выберите эту же папку снова — загрузка продолжится с места остановки.</p></div>
+    <div class="mf"><button class="btn" data-close id="impCancel">Отмена</button><button class="btn p" id="impGo">Загрузить</button></div>`);
+  $('#impList').onclick = e => { const b = e.target.closest('[data-inc]'); if (!b) return; const g = G[+b.dataset.inc]; g.on = !g.on; b.firstChild.classList.toggle('on', g.on); b.closest('.imp').classList.toggle('off', !g.on) };
+  $('#impPub').onclick = () => { pub = !pub; $('#impPub').firstChild.classList.toggle('on', pub) };
+  $('#impGo').onclick = async () => {
+    G.forEach((g, i) => { g.title = $('#it' + i).value.trim() || g.title; g.genre = $('#ig' + i).value.trim() || 'Сериал' });
+    const todo = G.filter(g => g.on); if (!todo.length) { toast('Выберите хотя бы один сериал'); return }
+    BUSY = true; $('#impGo').disabled = true; $('#impCancel').hidden = true; $$('#modal [data-close]').forEach(x => x.hidden = true); $('#impList').style.pointerEvents = 'none'; $('#impProg').hidden = false;
+    const total = todo.reduce((a, g) => a + g.eps.reduce((s, f) => s + f.size, 0) + (g.trailer ? g.trailer.size : 0) + (g.poster ? g.poster.size : 0), 0);
+    let doneB = 0; const t0 = Date.now(), live = {};
+    const show = (label) => { const cur = doneB + Object.values(live).reduce((a, x) => a + x, 0), f = cur / total, sp = cur / Math.max(1, (Date.now() - t0) / 1000), left = sp > 0 ? (total - cur) / sp : 0;
+      $('#impStage').textContent = label; $('#impPct').textContent = `${fmtMB(cur)} / ${fmtMB(total)}${left > 5 ? ` · ~${left > 90 ? Math.round(left / 60) + ' мин' : Math.round(left) + ' с'}` : ''}`; $('#impBar').style.width = (f * 100) + '%' };
+    const put = async (f, key, label) => { const r = await upload(f, p => { live[key] = p * f.size; show(label) }); delete live[key]; doneB += f.size; show(label); return r.url };
+    let failed = 0;
+    for (let gi = 0; gi < todo.length; gi++) {
+      const g = todo[gi], pre = todo.length > 1 ? `Сериал ${gi + 1} из ${todo.length} · ` : '';
+      let s = same(g) || (CAT.find(x => x.t === g.title));
+      if (!s) { let base = translit(g.title) || 'serial', id = base, k = 2; while (CAT.some(x => x.id === id)) id = base + k++;
+        s = {id, t: g.title, g: g.genre, d: '', m: 'love', c: ['#ff4d6d', '#3a0ca3'], poster: '', video: [], hot: false, fresh: true, published: false, created: Date.now()}; CAT.unshift(s) }
+      s.g = g.genre || s.g; s.src = s.src || {}; s.info = s.info || {};
+      let saving = Promise.resolve();
+      const persist = () => { s.video = g.eps.map(f => s.src[f.name]).filter(Boolean); s.n = s.video.length; saving = saving.then(() => saveCat()).catch(() => {}); return saving };
+      await persist();
+      try {
+        if (g.poster && !s.src['poster:' + g.poster.name]) { const u = await put(g.poster, 'p', pre + 'Постер'); s.poster = u; s.src['poster:' + g.poster.name] = u; await persist() } else if (g.poster) doneB += g.poster.size;
+        if (g.trailer && !s.src['trailer:' + g.trailer.name]) { const u = await put(g.trailer, 't', pre + 'Трейлер'); s.trailer = u; s.src['trailer:' + g.trailer.name] = u; await persist() } else if (g.trailer) doneB += g.trailer.size;
+      } catch(e) { failed++ }
+      const queue = g.eps.map((f, i) => ({f, i})).filter(x => { if (s.src[x.f.name]) { doneB += x.f.size; return false } return true });
+      let n = g.eps.length - queue.length;
+      const worker = async () => { while (queue.length) { const {f} = queue.shift();
+        try { const u = await put(f, f.name, `${pre}${g.title}: серия ${Math.min(n + 1, g.eps.length)} из ${g.eps.length}`); s.src[f.name] = u; if (g.info[f.name]) s.info[u] = g.info[f.name]; n++; await persist() }
+        catch(e) { failed++; doneB += f.size } } };
+      await Promise.all([worker(), worker()]);   // две серии параллельно
+      if (pub && n === g.eps.length) s.published = true;
+      await persist(); await saving;
+    }
+    BUSY = false;
+    $('#impStage').textContent = failed ? `Готово с ошибками: не загрузилось файлов — ${failed}. Выберите папку снова, чтобы докачать.` : 'Готово: всё загружено'; $('#impPct').textContent = ''; $('#impBar').style.width = '100%';
+    $('#impNote').textContent = pub && !failed ? 'Сериалы опубликованы и уже видны в приложении.' : 'Сериалы сохранены. Проверьте и опубликуйте их в списке.';
+    $('#impGo').hidden = true; $('#impCancel').hidden = false; $('#impCancel').textContent = 'Закрыть'; $$('#modal [data-close]').forEach(x => x.hidden = false);
+    toast(failed ? 'Загружено не всё' : 'Импорт завершён'); drawSeries();
+  };
+}
+$('#impDir').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openImport(f) };
+{ const z = $('#v-series'), dz = $('#dropAll'); let cnt = 0;
+  z.addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { cnt++; dz.classList.add('over') } });
+  z.addEventListener('dragleave', () => { if (--cnt <= 0) { cnt = 0; dz.classList.remove('over') } });
+  z.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault() });
+  z.addEventListener('drop', async e => { e.preventDefault(); cnt = 0; dz.classList.remove('over'); if (!$('#veil').hidden) return;
+    const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    const files = []; for (const en of items) files.push(...await walkEntry(en, ''));
+    if (files.length) openImport(files) });
+}
+
 function modal(html, sm) { $('#modal').className = 'modal' + (sm ? ' sm' : ''); $('#modal').innerHTML = html; $('#veil').hidden = false; document.body.style.overflow = 'hidden' }
 function closeModal() { $('#veil').hidden = true; document.body.style.overflow = '' }
-$('#veil').addEventListener('click', e => { if (e.target === $('#veil') || e.target.closest('[data-close]')) closeModal() });
-addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#veil').hidden) closeModal() });
+let BUSY = false;
+$('#veil').addEventListener('click', e => { if (BUSY) return; if (e.target === $('#veil') || e.target.closest('[data-close]')) closeModal() });
+addEventListener('beforeunload', e => { if (BUSY) { e.preventDefault(); e.returnValue = '' } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#veil').hidden && !BUSY) closeModal() });
 function ask(title, text, okTxt, danger) {
   return new Promise(ok => {
     modal(`<div class="mh"><h2>${esc(title)}</h2></div><p style="color:var(--mute);margin:0">${esc(text)}</p><div class="mf"><button class="btn" data-close id="aNo">Отмена</button><button class="btn ${danger ? 'd' : 'p'}" id="aYes">${esc(okTxt)}</button></div>`, 1);
@@ -544,6 +659,8 @@ function editSeries(s, keep) {
   <div class="pvw"><div class="thumb" id="eThumb"></div><div>
     <label>Постер</label>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="btn s" style="margin:0;color:#fff">Загрузить картинку<input type="file" accept="image/*" id="ePoster" hidden></label><button class="btn s" id="eNoPoster" ${E.poster ? '' : 'hidden'}>Убрать картинку</button></div>
+    <label style="margin-top:4px">Трейлер</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><span id="eTrInfo" style="font-size:14px;color:var(--mute)">${E.trailer ? 'Загружен ✓' : 'Нет'}</span><label class="btn s" style="margin:0;color:#fff">${E.trailer ? 'Заменить' : 'Загрузить'}<input type="file" accept="video/*" id="eTrailer" hidden></label><button class="btn s" id="eNoTr" ${E.trailer ? '' : 'hidden'}>Убрать</button></div>
     <div id="eArtCtl" ${E.poster ? 'hidden' : ''}><div class="motifs" id="eMot">${Object.entries(MOTIFS).map(([k, v]) => `<button data-m="${k}" class="${E.m === k ? 'on' : ''}">${v}</button>`).join('')}</div><div class="colors"><input type="color" id="eC1" value="${esc(E.c[0])}" aria-label="Цвет 1"><input type="color" id="eC2" value="${esc(E.c[1])}" aria-label="Цвет 2"><small style="color:var(--mute)">цвета постера</small></div></div>
   </div></div>
   <div class="fg"><div><label for="eT">Название</label><input id="eT" value="${esc(E.t)}" maxlength="60"></div><div><label for="eG">Жанр</label><input id="eG" value="${esc(E.g)}" list="gl" maxlength="30"><datalist id="gl">${genres.map(g => `<option value="${esc(g)}">`).join('')}</datalist></div><div class="w"><label for="eD">Описание</label><textarea id="eD" maxlength="300" style="min-height:80px">${esc(E.d)}</textarea></div></div>
@@ -569,6 +686,8 @@ function editSeries(s, keep) {
   $('#eMot').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; E.m = b.dataset.m; $$('#eMot button').forEach(x => x.classList.toggle('on', x === b)); thumb() };
   $('#eC1').oninput = e => { E.c[0] = e.target.value; thumb() }; $('#eC2').oninput = e => { E.c[1] = e.target.value; thumb() };
   $('#ePoster').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const r = await upload(f, () => {}); E.poster = r.url; thumb(); $('#eNoPoster').hidden = false; $('#eArtCtl').hidden = true } catch(err) { toast(err.message) } };
+  $('#eTrailer').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('#eTrInfo').textContent = 'Загружаю…'; try { const r = await upload(f, p => $('#eTrInfo').textContent = `Загружаю ${Math.round(p * 100)}%`); E.trailer = r.url; $('#eTrInfo').textContent = 'Загружен ✓'; $('#eNoTr').hidden = false } catch(err) { toast(err.message); $('#eTrInfo').textContent = E.trailer ? 'Загружен ✓' : 'Нет' } };
+  $('#eNoTr').onclick = () => { E.trailer = ''; $('#eTrInfo').textContent = 'Нет'; $('#eNoTr').hidden = true };
   $('#eNoPoster').onclick = () => { E.poster = ''; thumb(); $('#eNoPoster').hidden = true; $('#eArtCtl').hidden = false };
   $$('[data-flag]').forEach(b => b.onclick = () => { const k = b.dataset.flag; E[k] = k === 'published' ? E[k] === false : !E[k]; b.firstChild.classList.toggle('on', k === 'published' ? E[k] !== false : E[k]) });
   $('#eList').onclick = e => { const b = e.target.closest('button'); if (!b) return; const v = E.video;

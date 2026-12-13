@@ -31,23 +31,23 @@ async function probe(file) {
 }
 
 // Анализ: 1 проход, маленькое разрешение — быстро даже для длинных фильмов
-async function analyze(file, info, onp) {
+async function analyze(file, info, onp, start = 0, len = info.dur) {
   const N = Math.ceil(info.dur);
   const loud = new Array(N).fill(-90), scenes = [], silences = [];
   const fc = ['[0:v]fps=5,scale=160:-2,select=\'gt(scene,0.3)\',showinfo[vo]'];
   if (info.audio) fc.push('[0:a]aformat=channel_layouts=mono,aresample=8000,asetnsamples=n=8000:p=0,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level,silencedetect=noise=-32dB:d=0.35[ao]');
-  const args = ['-hide_banner', '-nostdin', '-i', file, '-filter_complex', fc.join(';'), '-map', '[vo]', '-f', 'null', '-'];
+  const args = ['-hide_banner', '-nostdin', ...(start ? ['-ss', String(start)] : []), ...(len < info.dur ? ['-t', String(len)] : []), '-i', file, '-filter_complex', fc.join(';'), '-map', '[vo]', '-f', 'null', '-'];
   if (info.audio) args.push('-map', '[ao]', '-f', 'null', '-');
   let t = 0;
   await run('ffmpeg', args, l => {
     let m;
-    if (l.includes('Parsed_showinfo') && (m = /pts_time:([\d.]+)/.exec(l))) { scenes.push(+m[1]); onp(Math.min(1, +m[1] / info.dur)); }
-    else if (l.includes('Parsed_ametadata') && (m = /pts_time:([\d.]+)/.exec(l))) { t = Math.floor(+m[1]); onp(Math.min(1, t / info.dur)); }
+    if (l.includes('Parsed_showinfo') && (m = /pts_time:([\d.]+)/.exec(l))) { scenes.push(start + +m[1]); onp(Math.min(1, +m[1] / len)); }
+    else if (l.includes('Parsed_ametadata') && (m = /pts_time:([\d.]+)/.exec(l))) { t = Math.floor(start + +m[1]); onp(Math.min(1, +m[1] / len)); }
     else if ((m = /RMS_level=(-?[\d.]+|-inf)/.exec(l)) && t < N) loud[t] = m[1] === '-inf' ? -90 : Math.max(-90, +m[1]);
-    else if ((m = /silence_start: ([\d.]+)/.exec(l))) silences.push({ s: +m[1] });
-    else if ((m = /silence_end: ([\d.]+)/.exec(l)) && silences.length) silences[silences.length - 1].e = +m[1];
+    else if ((m = /silence_start: ([\d.]+)/.exec(l))) silences.push({ s: start + +m[1] });
+    else if ((m = /silence_end: ([\d.]+)/.exec(l)) && silences.length) silences[silences.length - 1].e = start + +m[1];
   });
-  return { N, loud, scenes, silences: silences.map(x => ({ s: x.s, e: x.e ?? info.dur })) };
+  return { N, loud, scenes, silences: silences.map(x => ({ s: x.s, e: x.e ?? Math.min(info.dur, start + len) })) };
 }
 
 // Кривая напряжения 0..1 по секундам
@@ -159,4 +159,4 @@ async function autocut(src, opts, onp) {
   return { episodes, trailer, poster, duration: info.dur };
 }
 
-module.exports = { autocut, probe };
+module.exports = { autocut, probe, analyze, excitement, planCuts, highlights, encode, run, vf };
