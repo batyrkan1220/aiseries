@@ -152,7 +152,7 @@ nav .ind::after{content:"";width:28px;height:3px;border-radius:0 0 3px 3px;backg
 .ep .wm,.slide .wm{position:absolute;display:none;pointer-events:none;z-index:1}
 .ep .art,.ep video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .ep video{pointer-events:none}
-@media(orientation:landscape) and (max-height:500px){.ep video{object-fit:contain}}
+.ep.fit .art{filter:blur(28px) brightness(.45);transform:scale(1.15)}
 .ep.play .art{animation:kb 16s ease-in-out infinite alternate}
 .ep.paused .art{animation-play-state:paused}
 @keyframes kb{to{transform:scale(1.2) translate(-4%,3%)}}
@@ -376,6 +376,8 @@ let tgDone = false;
 function onTg() {
   if (tgDone || !window.Telegram || !Telegram.WebApp) return; tgDone = true; tg = Telegram.WebApp;
   try { tg.ready(); tg.expand(); tg.setHeaderColor('#0b0a0f'); tg.setBackgroundColor('#0b0a0f'); tg.setBottomBarColor && tg.setBottomBarColor('#0b0a0f'); tg.disableVerticalSwipes && tg.disableVerticalSwipes() } catch(e){}
+  try { if (/^(ios|android)/.test(tg.platform) && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0') && !tg.isFullscreen) tg.requestFullscreen() } catch(e){}
+  try { tg.onEvent('fullscreenChanged', () => setTimeout(() => $$('#feed .ep,#hero .slide').forEach(placeWM), 120)) } catch(e){}
   try { tg.BackButton.onClick(goBack); if (!$('#player').hidden) tg.BackButton.show() } catch(e){}
   if ($('#vProf') && !$('#vProf').hidden) renderProf();
   const sp = tg.initDataUnsafe && tg.initDataUnsafe.start_param;
@@ -624,8 +626,15 @@ const vid = () => slide(idx) && slide(idx).querySelector('video');
 const epInfo = i => (SRV ? cur.eps && cur.eps[i] : cur.info && cur.info[cur.video[i]]) || {};
 function placeWM(el) {
   const v = el && el.querySelector('video'), ims = el ? el.querySelectorAll('.wm') : [];
-  if (!v || !ims.length || !v.videoWidth) return;
-  const W = el.clientWidth, H = el.clientHeight, fit = getComputedStyle(v).objectFit;
+  if (!v || !v.videoWidth) return;
+  const W = el.clientWidth, H = el.clientHeight;
+  // плеер: на весь экран, а если так срежется слишком много — видео целиком, вокруг размытый постер
+  if (el.classList.contains('ep')) {
+    // на высоком телефоне можно чуть срезать края по бокам, а верх и низ кадра — почти нельзя
+    const ar = W / H, va = v.videoWidth / v.videoHeight, fit = ar < va ? ar / va < .78 : va / ar < .95; v.style.objectFit = fit ? 'contain' : 'cover'; el.classList.toggle('fit', fit);
+  }
+  if (!ims.length) return;
+  const fit = getComputedStyle(v).objectFit;
   const k = fit === 'contain' ? Math.min(W / v.videoWidth, H / v.videoHeight) : Math.max(W / v.videoWidth, H / v.videoHeight);
   const dw = v.videoWidth * k, dh = v.videoHeight * k, ox = (W - dw) / 2, oy = (H - dh) / 2;
   ims.forEach((im, j) => { const b = LOGO_BOX[j], sz = b.s * dw; Object.assign(im.style, {width: sz + 'px', height: sz + 'px', left: (ox + b.x * dw - sz / 2) + 'px', top: (oy + b.y * dh - sz / 2) + 'px', display: 'block'}) });
