@@ -637,7 +637,9 @@ function placeWM(el) {
   const fit = getComputedStyle(v).objectFit;
   const k = fit === 'contain' ? Math.min(W / v.videoWidth, H / v.videoHeight) : Math.max(W / v.videoWidth, H / v.videoHeight);
   const dw = v.videoWidth * k, dh = v.videoHeight * k, ox = (W - dw) / 2, oy = (H - dh) / 2;
-  ims.forEach((im, j) => { const b = LOGO_BOX[j], sz = b.s * dw; Object.assign(im.style, {width: sz + 'px', height: sz + 'px', left: (ox + b.x * dw - sz / 2) + 'px', top: (oy + b.y * dh - sz / 2) + 'px', display: 'block'}) });
+  // логотип не уходит за край экрана: если кадр срезан, сдвигаем его внутрь — старый знак под ним всё равно закрыт
+  ims.forEach((im, j) => { const b = LOGO_BOX[j], sz = b.s * dw, cl = (p, max) => Math.max(0, Math.min(p, max - sz));
+    Object.assign(im.style, {width: sz + 'px', height: sz + 'px', left: cl(ox + b.x * dw - sz / 2, W) + 'px', top: cl(oy + b.y * dh - sz / 2, H) + 'px', display: 'block'}) });
 }
 addEventListener('resize', () => $$('#feed .ep,#hero .slide').forEach(placeWM));
 window.placeWM = placeWM;
