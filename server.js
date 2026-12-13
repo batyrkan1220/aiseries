@@ -151,12 +151,13 @@ http.createServer(async (req, res) => {
     // страницы
     if (req.method === 'GET' && (p === '/' || p === '/index.html')) return sendFile(req, res, path.join(DIR, 'index.html'));
     if (req.method === 'GET' && (p === '/admin' || p === '/admin.html')) return sendFile(req, res, path.join(DIR, 'admin.html'));
+    if (req.method === 'GET' && p === '/logo.png') return sendFile(req, res, path.join(DIR, 'logo.png'));
     if (req.method === 'GET' && p.startsWith('/uploads/')) return sendFile(req, res, path.join(UPLOADS, path.basename(decodeURIComponent(p))));
 
     // публичный каталог для Mini App
     if (p === '/api/catalog') {
       const catalog = db.catalog.filter(s => s.published !== false).map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
-      return json(res, 200, { catalog, plans: db.settings.plans, free: db.settings.free, top: db.settings.top, kzt: db.settings.kzt || 8.7 });
+      return json(res, 200, { catalog, plans: db.settings.plans, free: db.settings.free, top: db.settings.top, kzt: db.settings.kzt || 8.7, logo: db.settings.logo === 'none' ? '' : (db.settings.logo || '/logo.png'), logoBox: db.settings.logoBox });
     }
 
     // Mini App: кто я и что куплено

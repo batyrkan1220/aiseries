@@ -559,11 +559,11 @@ async function groupFolders(files) {
     const eps = (manifest ? vids : vids.filter(f => EPNAME.test(f.name))).sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
     if (!eps.length) continue;
     let info = {};
-    if (manifest) { try { JSON.parse(await manifest.text()).forEach(x => info[x.file] = {dur: x.dur, hook: x.hook}) } catch(e) {} }
+    if (manifest) { try { JSON.parse(await manifest.text()).forEach(({file, ...rest}) => info[file] = rest) } catch(e) {} }
     const folder = dir.split('/').pop() || 'Новый сериал';
     groups.push({dir, title: folder.replace(/\s*[—–-]\s*серии\s*$/i, '').trim() || folder, eps, info,
       trailer: fs.find(f => /^trailer\.(mp4|mov|webm|m4v)$/i.test(f.name)),
-      poster: fs.find(f => /^poster\./i.test(f.name) && IMGX.test(f.name)) || fs.find(f => IMGX.test(f.name)), on: true});
+      poster: fs.find(f => /^poster\./i.test(f.name) && IMGX.test(f.name)) || fs.find(f => IMGX.test(f.name) && !/^logo\./i.test(f.name)), on: true});
   }
   return groups.sort((a, b) => a.title.localeCompare(b.title, 'ru'));
 }
@@ -576,7 +576,7 @@ async function openImport(files) {
   const card = (g, i) => { const ex = same(g), have = ex ? g.eps.filter(f => (ex.src || {})[f.name]).length : 0, size = g.eps.reduce((a, f) => a + f.size, 0) + (g.trailer ? g.trailer.size : 0);
     return `<div class="imp ${g.on ? '' : 'off'}" data-g="${i}"><div class="thumb">${g.poster ? `<img src="${URL.createObjectURL(g.poster)}" alt="">` : art({c: ['#ff4d6d', '#3a0ca3'], m: 'love'})}</div><div>
       <div class="fg"><div><label for="it${i}">Название</label><input id="it${i}" value="${esc(g.title)}" maxlength="60"></div><div><label for="ig${i}">Жанр</label><input id="ig${i}" value="${esc(ex ? ex.g : '')}" list="igl" maxlength="30" placeholder="Например, Мелодрама"></div></div>
-      <div class="m"><span><b>${g.eps.length}</b> серий</span><span>${fmtMB(size)}</span><span class="${g.trailer ? 'ok' : ''}">${g.trailer ? 'трейлер ✓' : 'без трейлера'}</span><span class="${g.poster ? 'ok' : ''}">${g.poster ? 'постер ✓' : 'без постера'}</span><span class="${Object.keys(g.info).length ? 'ok' : ''}">${Object.keys(g.info).length ? 'крючки ✓' : 'без serii.json'}</span></div>
+      <div class="m"><span><b>${g.eps.length}</b> серий</span><span>${fmtMB(size)}</span><span class="${g.trailer ? 'ok' : ''}">${g.trailer ? 'трейлер ✓' : 'без трейлера'}</span><span class="${g.poster ? 'ok' : ''}">${g.poster ? 'постер ✓' : 'без постера'}</span><span class="${Object.keys(g.info).length ? 'ok' : ''}">${Object.keys(g.info).length ? 'serii.json ✓' : 'без serii.json'}</span></div>
       ${ex ? `<div class="m warn" style="margin-top:4px">Такой сериал уже есть: ${have ? `загружено ${have} из ${g.eps.length}, продолжим с места остановки` : 'серии добавятся в него'}</div>` : ''}
       <button class="inc" data-inc="${i}"><span class="sw ${g.on ? 'on' : ''}"></span>Загружать</button></div></div>` };
   let pub = true;
@@ -681,7 +681,7 @@ function editSeries(s, keep) {
   <div class="upbar" id="eUp" hidden><i></i></div>
   <div class="mf">${s ? '<button class="btn d" id="eDel">Удалить сериал</button><span class="sp"></span>' : ''}<button class="btn" data-close>Отмена</button><button class="btn p" id="eSave">Сохранить</button></div>`);
   const thumb = () => $('#eThumb').innerHTML = art(E);
-  const list = () => { $('#eCnt').textContent = E.video.length ? `· ${E.video.length}` : ''; $('#eList').innerHTML = E.video.length ? E.video.map((v, i) => `<div class="eprow"><b>${i + 1}</b><span title="${esc(v)}">${E.info && E.info[v] ? `${fmtT(E.info[v].dur)}<span class="hookb" title="Насколько напряжён конец серии"><i style="--h:${E.info[v].hook}%"></i>крючок</span>` : esc(decodeURIComponent(v.split('/').pop()))}</span><div class="acts"><button data-up="${i}" aria-label="Выше"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-dn="${i}" aria-label="Ниже"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-rm="${i}" aria-label="Удалить"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`).join('') : '<p class="empty" style="padding:14px">Серий пока нет</p>' };
+  const list = () => { $('#eCnt').textContent = E.video.length ? `· ${E.video.length}` : ''; $('#eList').innerHTML = E.video.length ? E.video.map((v, i) => `<div class="eprow"><b>${i + 1}</b><span title="${esc(v)}">${E.info && E.info[v] ? `${fmtT(E.info[v].dur)}${typeof E.info[v].hook === 'number' ? `<span class="hookb" title="Насколько напряжён конец серии"><i style="--h:${E.info[v].hook}%"></i>крючок</span>` : ''}` : esc(decodeURIComponent(v.split('/').pop()))}</span><div class="acts"><button data-up="${i}" aria-label="Выше"><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button data-dn="${i}" aria-label="Ниже"><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button><button data-rm="${i}" aria-label="Удалить"><svg class="i" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div></div>`).join('') : '<p class="empty" style="padding:14px">Серий пока нет</p>' };
   thumb(); list();
   $('#eMot').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; E.m = b.dataset.m; $$('#eMot button').forEach(x => x.classList.toggle('on', x === b)); thumb() };
   $('#eC1').oninput = e => { E.c[0] = e.target.value; thumb() }; $('#eC2').oninput = e => { E.c[1] = e.target.value; thumb() };
@@ -777,8 +777,12 @@ function drawPlans() {
    <div class="planc"><h3>Все сериалы — неделя</h3><p>Безлимит на весь каталог</p><div class="f"><div><label for="pW">Цена, Stars</label><input id="pW" type="number" min="1" inputmode="numeric" value="${P.week.price}"></div><div><label for="pWd">Дней</label><input id="pWd" type="number" min="1" inputmode="numeric" value="${P.week.days}"></div></div></div>
    <div class="planc"><h3>Все сериалы — месяц</h3><p>Самый выгодный для зрителя</p><div class="f"><div><label for="pM">Цена, Stars</label><input id="pM" type="number" min="1" inputmode="numeric" value="${P.month.price}"></div><div><label for="pMd">Дней</label><input id="pMd" type="number" min="1" inputmode="numeric" value="${P.month.days}"></div></div></div>
    <div class="planc"><h3>Бесплатные серии</h3><p>Сколько серий каждого сериала доступно без оплаты</p><div class="f"><div><label for="pF">Серий бесплатно</label><input id="pF" type="number" min="0" inputmode="numeric" value="${SET.free}"></div></div></div>
+   <div class="planc"><h3>Логотип поверх видео</h3><p>Один для всех сериалов. Ставится в плеере поверх двух мест в кадре (вверху слева и внизу справа).</p><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><img id="lgPrev" src="${esc(SET.logo && SET.logo !== 'none' ? SET.logo : (DEMO ? '' : '/logo.png'))}" alt="" style="width:72px;height:72px;border-radius:12px;background:var(--card2);object-fit:contain" ${SET.logo === 'none' ? 'hidden' : ''}><label class="btn s" style="margin:0;color:#fff">Загрузить PNG<input type="file" accept="image/png,image/webp,image/jpeg" id="lgFile" hidden></label><button class="btn s" id="lgDef">Стандартный</button><button class="btn s d" id="lgOff">Не показывать</button></div></div>
    <div class="planc"><h3>Курс звезды</h3><p>Сколько тенге покупатель платит за 1 ⭐ в Telegram. Нужно, чтобы показывать цены в тенге.</p><div class="f"><div><label for="pK">1 ⭐ ≈ ₸</label><input id="pK" type="number" min="1" step="0.1" inputmode="decimal" value="${SET.kzt || 8.7}"></div><div><label for="pN">Вам на руки за 1 ⭐ ≈ ₸</label><input id="pN" type="number" min="1" step="0.1" inputmode="decimal" value="${SET.net || 5.9}"></div></div></div>`;
   $$('#planCards .planc').forEach(c => { if (c.querySelector('#pS,#pW,#pM')) c.insertAdjacentHTML('beforeend', '<p class="kz"></p>') });
+  const setLogo = async v => { try { await api('settings', {method: 'PUT', body: {settings: {logo: v}}}); SET.logo = v; drawPlans(); toast(v === 'none' ? 'Логотип скрыт' : 'Логотип обновлён — уже в приложении') } catch(e) { toast(e.message) } };
+  $('#lgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const r = await upload(f, () => {}); setLogo(r.url) } catch(err) { toast(err.message) } };
+  $('#lgDef').onclick = () => setLogo(''); $('#lgOff').onclick = () => setLogo('none');
   kzHints();
   TOPS = [...(SET.top || [])].filter(id => CAT.some(s => s.id === id));
   drawTop();

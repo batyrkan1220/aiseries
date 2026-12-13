@@ -166,6 +166,7 @@ nav button.on svg{color:var(--acc)}
 #feed{position:absolute;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
 #feed::-webkit-scrollbar{display:none}
 .ep{height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;background:#000}
+.ep .wm,.slide .wm{position:absolute;display:none;pointer-events:none;z-index:1}
 .ep .art,.ep video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 @media(orientation:landscape) and (max-height:500px){.ep video{object-fit:contain}}
 .ep.play .art{animation:kb 16s ease-in-out infinite alternate}
@@ -286,6 +287,7 @@ let PLANS = {                       // три тарифа, цены в Telegram
   week:   {name: 'Все сериалы — 7 дней', sub: 'Безлимит на неделю', price: 459, days: 7, badge: 'Популярный'},
   month:  {name: 'Все сериалы — месяц', sub: 'Безлимит на 30 дней', price: 1148, days: 30, b2: 1}
 };
+let LOGO = '', LOGO_BOX = [{x: 117 / 808, y: 146 / 1440, s: 130 / 808}, {x: 681 / 808, y: 1289 / 1440, s: 130 / 808}]; // общий логотип поверх видео (из админки)
 let KZT = 8.7;                         // ≈ тенге за 1 ⭐ для покупателя (меняется в админке)
 const tg_ = n => '≈ ' + (Math.round(n * KZT / 10) * 10).toLocaleString('ru-RU') + ' ₸';
 /* Каталог. m — рисунок постера. video — ссылки на .mp4 (9:16) по сериям; пусто = демо-заставка */
@@ -354,7 +356,7 @@ const contCard = s => { const p = st.prog[s.id]; return `<button class="card con
 /* ---------- главная ---------- */
 const hot = CATALOG.filter(s => s.hot);
 function renderHero() {
-  $('#hero').innerHTML = hot.map(s => `<div class="slide">${art(s)}${s.trailer ? `<video class="art" src="${esc(s.trailer)}" muted autoplay loop playsinline webkit-playsinline preload="metadata"></video>` : ''}<div class="shade"></div><div class="info"><div class="meta">${s.hot ? '<span class="hot">Хит</span>' : ''}<span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span><span>${FREE} бесплатно</span></div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="btns"><button class="cta" data-open="${s.id}">${PLAY}${st.prog[s.id] != null ? 'Продолжить' : 'Смотреть бесплатно'}</button><button class="ghost ${st.fav.includes(s.id) ? 'saved' : ''}" data-fav="${s.id}" aria-label="В список"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`).join('');
+  $('#hero').innerHTML = hot.map(s => `<div class="slide">${art(s)}${s.trailer ? `<video class="art" src="${esc(s.trailer)}" muted autoplay loop playsinline webkit-playsinline preload="metadata" onloadedmetadata="placeWM(this.parentNode)"></video>${LOGO ? LOGO_BOX.map(() => `<img class="wm" src="${esc(LOGO)}" alt="">`).join('') : ''}` : ''}<div class="shade"></div><div class="info"><div class="meta">${s.hot ? '<span class="hot">Хит</span>' : ''}<span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span><span>${FREE} бесплатно</span></div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="btns"><button class="cta" data-open="${s.id}">${PLAY}${st.prog[s.id] != null ? 'Продолжить' : 'Смотреть бесплатно'}</button><button class="ghost ${st.fav.includes(s.id) ? 'saved' : ''}" data-fav="${s.id}" aria-label="В список"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`).join('');
   $('#dots').innerHTML = hot.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
 }
 let heroI = 0, heroTouch = 0;
@@ -458,10 +460,22 @@ function fill(i) {
   const ok = canWatch(cur, i), v = cur.video[i];
   el.className = 'ep' + (ok ? '' : ' locked');
   el.innerHTML = art(cur) + (ok
-    ? (v ? `<video src="${esc(v)}" playsinline webkit-playsinline preload="metadata"></video>` : `<div class="cap">Серия ${i + 1}<br><small>демо-заставка</small></div>`) + `<div class="pz">${PLAY}</div>`
+    ? (v ? `<video src="${esc(v)}" playsinline webkit-playsinline preload="metadata"></video>${LOGO ? LOGO_BOX.map(() => `<img class="wm" src="${esc(LOGO)}" alt="">`).join('') : ''}` : `<div class="cap">Серия ${i + 1}<br><small>демо-заставка</small></div>`) + `<div class="pz">${PLAY}</div>`
     : `<div class="lock"><div class="lk"><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><b>Серия ${i + 1}</b><p>Что будет дальше? Откройте продолжение</p><button class="cta" data-unlock>Открыть от ${PLANS.series.price} ${STAR} <small style="font-weight:600;opacity:.8">${tg_(PLANS.series.price)}</small></button></div>`);
 }
 const vid = () => slide(idx) && slide(idx).querySelector('video');
+const epInfo = i => (cur.info && cur.info[cur.video[i]]) || {};
+// логотип ставим по координатам кадра: учитываем, как видео вписано в экран (cover/contain)
+function placeWM(el) {
+  const v = el && el.querySelector('video'), ims = el ? el.querySelectorAll('.wm') : [];
+  if (!v || !ims.length || !v.videoWidth) return;
+  const W = el.clientWidth, H = el.clientHeight, fit = getComputedStyle(v).objectFit;
+  const k = fit === 'contain' ? Math.min(W / v.videoWidth, H / v.videoHeight) : Math.max(W / v.videoWidth, H / v.videoHeight);
+  const dw = v.videoWidth * k, dh = v.videoHeight * k, ox = (W - dw) / 2, oy = (H - dh) / 2;
+  ims.forEach((im, j) => { const b = LOGO_BOX[j], sz = b.s * dw; Object.assign(im.style, {width: sz + 'px', height: sz + 'px', left: (ox + b.x * dw - sz / 2) + 'px', top: (oy + b.y * dh - sz / 2) + 'px', display: 'block'}) });
+}
+addEventListener('resize', () => $$('#feed .ep,#hero .slide').forEach(placeWM));
+window.placeWM = placeWM;
 function stopAll() { cancelAnimationFrame(raf); playing = false; $$('#feed video').forEach(v => v.pause()) }
 function activate(i) {
   stopAll(); idx = i; elapsed = 0;
@@ -479,7 +493,13 @@ function resume() {
   if (!cur || !canWatch(cur, idx)) return;
   slide(idx).classList.remove('paused'); playing = true;
   const v = vid();
-  if (v) { v.play().catch(() => {}); v.ontimeupdate = () => $('#pbar').style.width = (v.currentTime / v.duration * 100) + '%'; v.onended = ended; return }
+  if (v) {
+    const inf = epInfo(idx), a = inf.in || 0, el = slide(idx);
+    const go = () => { placeWM(el); if (!v.dataset.started) { v.dataset.started = 1; if (a) v.currentTime = a } v.play().catch(() => {}) };
+    v.readyState >= 1 ? go() : v.addEventListener('loadedmetadata', go, {once: true});
+    v.ontimeupdate = () => { const b = inf.out || v.duration; $('#pbar').style.width = Math.max(0, Math.min(1, (v.currentTime - a) / (b - a))) * 100 + '%'; if (inf.out && v.currentTime >= inf.out) { v.pause(); v.ontimeupdate = null; ended() } };
+    v.onended = ended; return
+  }
   t0 = performance.now() - elapsed;
   const tick = n => { elapsed = n - t0; const p = elapsed / DEMO_LEN; $('#pbar').style.width = Math.min(p, 1) * 100 + '%'; if (p >= 1) { playing = false; ended() } else raf = requestAnimationFrame(tick) };
   raf = requestAnimationFrame(tick);
@@ -608,7 +628,7 @@ async function init() {
     if (Array.isArray(j.catalog)) {
       SRV = true;
       CATALOG = j.catalog.map(s => ({likes: '', video: [], g: 'Сериал', d: '', ...s, n: (s.video || []).length || s.n || 0})).filter(s => s.n > 0);
-      FREE = j.free ?? FREE; KZT = j.kzt || KZT;
+      FREE = j.free ?? FREE; KZT = j.kzt || KZT; LOGO = j.logo || ''; if (j.logoBox) LOGO_BOX = j.logoBox;
       Object.keys(PLANS).forEach(k => { if (j.plans && j.plans[k]) Object.assign(PLANS[k], {price: j.plans[k].price, days: j.plans[k].days}) });
       TOP = (j.top && j.top.length ? j.top : CATALOG.map(s => s.id)).filter(byId).slice(0, 10);
       hot.splice(0, hot.length, ...(CATALOG.filter(s => s.hot).length ? CATALOG.filter(s => s.hot) : CATALOG.slice(0, 3)));
