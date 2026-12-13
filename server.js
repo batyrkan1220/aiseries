@@ -311,7 +311,10 @@ http.createServer(async (req, res) => {
 
       if (a === 'login') return json(res, 200, { ok: true, open: !ADMIN_PASSWORD });
       if (a === 'stats') return json(res, 200, stats());
-      if (a === 'catalog' && req.method === 'GET') return json(res, 200, { catalog: db.catalog, settings: db.settings });
+      if (a === 'catalog' && req.method === 'GET') { // missing — файлы, которых нет на диске (например, загружены до подключения диска)
+        const missing = []; db.catalog.forEach(s => [...(s.video || []), s.poster, s.trailer, ...Object.values(s.src || {})].forEach(u => { const f = fileOf(u); if (f && !fs.existsSync(path.join(UPLOADS, f))) missing.push(u); }));
+        return json(res, 200, { catalog: db.catalog, settings: db.settings, missing: [...new Set(missing)] });
+      }
       if (a === 'catalog' && req.method === 'PUT') {
         const j = await readBody(req);
         if (!Array.isArray(j.catalog)) return json(res, 400, { error: 'bad catalog' });

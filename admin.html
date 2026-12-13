@@ -583,6 +583,9 @@ async function groupFolders(files) {
 }
 async function openImport(files) {
   const c = await api('catalog'); CAT = c.catalog;
+  // файлы, которых нет на сервере, считаем незагруженными — их загрузим заново
+  const miss = new Set(c.missing || []);
+  if (miss.size) CAT.forEach(s => { Object.keys(s.src || {}).forEach(k => { if (miss.has(s.src[k])) delete s.src[k] }); if (miss.has(s.poster)) s.poster = ''; if (miss.has(s.trailer)) s.trailer = ''; s.video = (s.video || []).filter(u => !miss.has(u)) });
   const G = await groupFolders(files);
   if (!G.length) { toast('В папке нет серий: нужны файлы seria-001.mp4 или целое видео + serii.json с разметкой'); return }
   const same = g => CAT.find(s => s.t.trim().toLowerCase() === g.title.trim().toLowerCase());
