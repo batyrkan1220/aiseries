@@ -96,6 +96,22 @@ function sendFile(req, res, file) {
 }
 const readBody = req => new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > 2e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
 
+/* ---------- файлы сериалов: что на диске принадлежит сериалу ---------- */
+const fileOf = u => (typeof u === 'string' && u.startsWith('/uploads/')) ? path.basename(u) : null;
+function refs(s) {
+  const out = new Set();
+  [...(s.video || []), s.poster, s.trailer].forEach(u => { const f = fileOf(u); if (f) out.add(f); });
+  return out;
+}
+// удаляет файлы, если на них больше никто не ссылается (ни другой сериал, ни логотип)
+function removeFiles(names, keepCatalog) {
+  const used = new Set(); keepCatalog.forEach(s => refs(s).forEach(f => used.add(f)));
+  const lf = fileOf(db.settings.logo); if (lf) used.add(lf);
+  let n = 0, bytes = 0;
+  for (const f of names) { if (used.has(f)) continue; const p = path.join(UPLOADS, f); try { bytes += fs.statSync(p).size; fs.unlinkSync(p); n++; } catch (e) {} }
+  return { files: n, bytes };
+}
+
 /* ---------- автонарезка: очередь, по одной задаче (кодирование нагружает процессор) ---------- */
 const jobs = {};
 let queue = Promise.resolve();
@@ -103,6 +119,7 @@ function startCut(o) {
   const job = { id: crypto.randomBytes(6).toString('hex'), series: o.series, state: 'queued', stage: 'В очереди', progress: 0, created: Date.now() };
   jobs[job.id] = job;
   queue = queue.then(async () => {
+    if (job.state === 'cancelled') return;
     job.state = 'run';
     const src = path.join(UPLOADS, path.basename(o.file));
     try {
@@ -115,6 +132,8 @@ function startCut(o) {
         if (r.trailer) s.trailer = '/uploads/' + r.trailer;
         if (r.poster) s.poster = '/uploads/' + r.poster;
         s.n = s.video.length; saveDb();
+      } else {
+        removeFiles([...r.episodes.map(e => e.file), r.trailer, r.poster].filter(Boolean), db.catalog);
       }
       if (o.removeSource) fs.unlink(src, () => {});
       Object.assign(job, { state: 'done', stage: 'Готово', progress: 1, result: { episodes: r.episodes.length, trailer: !!r.trailer, poster: !!r.poster, duration: r.duration } });
@@ -222,8 +241,18 @@ http.createServer(async (req, res) => {
       if (a === 'catalog' && req.method === 'PUT') {
         const j = await readBody(req);
         if (!Array.isArray(j.catalog)) return json(res, 400, { error: 'bad catalog' });
-        db.catalog = j.catalog.map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
-        saveDb(); return json(res, 200, { ok: true });
+        const next = j.catalog.map(s => ({ ...s, n: (s.video || []).length || s.n || 0 }));
+        next.forEach(s => { // служебный список импорта: оставляем только файлы, которые реально используются
+          if (!s.src) return; const used = new Set([...(s.video || []), s.poster, s.trailer]);
+          for (const k of Object.keys(s.src)) if (!used.has(s.src[k])) delete s.src[k];
+          if (s.info) for (const u of Object.keys(s.info)) if (!(s.video || []).includes(u)) delete s.info[u];
+        });
+        const ids = new Set(next.map(s => s.id));
+        db.catalog.filter(s => !ids.has(s.id)).forEach(s => next.push(s));   // удаляют только явно, через DELETE
+        const gone = new Set();
+        for (const old of db.catalog) { const nw = next.find(s => s.id === old.id); if (nw) { const keep = refs(nw); refs(old).forEach(f => { if (!keep.has(f)) gone.add(f); }); } }
+        db.catalog = next; const r = removeFiles(gone, db.catalog);
+        saveDb(); return json(res, 200, { ok: true, removed: r });
       }
       if (a === 'settings' && req.method === 'PUT') {
         const j = await readBody(req);
@@ -257,6 +286,15 @@ http.createServer(async (req, res) => {
         if (!/^\/uploads\/[\w.-]+$/.test(j.file || '') || !fs.existsSync(path.join(UPLOADS, path.basename(j.file)))) return json(res, 400, { error: 'Файл не найден' });
         const job = startCut({ series: j.series, file: j.file, target: Math.max(30, Math.min(300, +j.target || 90)), format: ['crop', 'blur', 'keep'].includes(j.format) ? j.format : 'crop', trailer: j.trailer !== false, poster: !!j.poster, removeSource: j.removeSource !== false });
         return json(res, 200, { job });
+      }
+      if (a.startsWith('series/') && req.method === 'DELETE') { // удалить сериал полностью: из каталога и все его файлы с диска
+        const id = decodeURIComponent(a.slice(7)), s = db.catalog.find(x => x.id === id);
+        if (!s) return json(res, 404, { error: 'Сериал не найден' });
+        db.catalog = db.catalog.filter(x => x.id !== id);
+        db.settings.top = (db.settings.top || []).filter(x => x !== id);
+        Object.values(jobs).forEach(jb => { if (jb.series === id && jb.state === 'queued') jb.state = 'cancelled'; });
+        const r = removeFiles(refs(s), db.catalog);
+        saveDb(); return json(res, 200, { ok: true, ...r });
       }
       if (a === 'jobs') return json(res, 200, { jobs: Object.values(jobs).sort((x, y) => y.created - x.created).slice(0, 30) });
       if (a.startsWith('jobs/')) { const job = jobs[a.slice(5)]; return job ? json(res, 200, { job }) : json(res, 404, { error: 'Задача не найдена' }); }

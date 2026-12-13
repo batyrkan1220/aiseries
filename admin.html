@@ -420,6 +420,7 @@ async function mock(path, opt) {
   if (path === 'grant') { const u = D.users[b.user]; if (b.days) u.vip = Math.max(Date.now(), u.vip) + b.days * 864e5; if (b.series && !u.bought.includes(b.series)) u.bought.push(b.series); if (b.revoke) { u.vip = 0; u.bought = [] } return {ok: true} }
   if (path === 'refund') { const p = D.payments.find(x => x.id === b.id); p.refunded = Date.now(); return {ok: true} }
   if (path === 'autocut') { const j = {id: 'j' + Date.now(), series: b.series, state: 'run', stage: 'Анализирую видео', progress: 0, created: Date.now(), o: b}; (D.jobs = D.jobs || []).unshift(j); return {job: j} }
+  if (path.startsWith('series/') && opt.method === 'DELETE') { const id = decodeURIComponent(path.slice(7)), s = D.catalog.find(x => x.id === id); D.catalog = D.catalog.filter(x => x.id !== id); return {ok: true, files: s ? (s.video || []).length : 0, bytes: s ? (s.video || []).length * 12e6 : 0} }
   if (path === 'jobs') return {jobs: D.jobs || []};
   if (path.startsWith('jobs/')) {
     const j = (D.jobs || []).find(x => x.id === path.slice(5)); const f = Math.min(1, (Date.now() - j.created) / 9000);
@@ -526,7 +527,7 @@ async function drawSeries() {
   const jobOf = id => JOBS.find(j => j.series === id && (j.state === 'run' || j.state === 'queued'));
   clearTimeout(seriesT); if (JOBS.some(j => j.state === 'run' || j.state === 'queued')) seriesT = setTimeout(() => { if (!$('#v-series').hidden && $('#veil').hidden) drawSeries() }, 3000);
   const list = CAT.filter(s => (!q || (s.t + ' ' + s.g).toLowerCase().includes(q)) && (!f || (f === 'pub') === (s.published !== false)));
-  $('#slist').innerHTML = list.length ? list.map(s => `<div class="srow"><div class="thumb">${art(s)}</div><div><b>${esc(s.t)}</b><div class="m"><span>${esc(s.g)}</span><span>${(s.video || []).length} серий</span><span>${nf(st[s.id] || 0)} ${STAR}</span></div><div class="pills"><span class="pill ${s.published !== false ? 'on' : ''}">${s.published !== false ? 'Опубликован' : 'Черновик'}</span>${s.hot ? '<span class="pill hot">Хит</span>' : ''}${s.fresh ? '<span class="pill new">Новинка</span>' : ''}${s.trailer ? '<span class="pill">Трейлер</span>' : ''}${jobOf(s.id) ? `<span class="pill job">Нарезается ${Math.round(jobOf(s.id).progress * 100)}%</span>` : ''}</div></div><div class="acts"><button class="btn s" data-pub="${esc(s.id)}">${s.published !== false ? 'Скрыть' : 'Опубликовать'}</button><button class="btn s p" data-edit="${esc(s.id)}">Изменить</button></div></div>`).join('') : `<div class="empty">${CAT.length ? 'Ничего не найдено' : 'Каталог пуст. Нажмите «Новый сериал», чтобы добавить первый.'}</div>`;
+  $('#slist').innerHTML = list.length ? list.map(s => `<div class="srow"><div class="thumb">${art(s)}</div><div><b>${esc(s.t)}</b><div class="m"><span>${esc(s.g)}</span><span>${(s.video || []).length} серий</span><span>${nf(st[s.id] || 0)} ${STAR}</span></div><div class="pills"><span class="pill ${s.published !== false ? 'on' : ''}">${s.published !== false ? 'Опубликован' : 'Черновик'}</span>${s.hot ? '<span class="pill hot">Хит</span>' : ''}${s.fresh ? '<span class="pill new">Новинка</span>' : ''}${s.trailer ? '<span class="pill">Трейлер</span>' : ''}${jobOf(s.id) ? `<span class="pill job">Нарезается ${Math.round(jobOf(s.id).progress * 100)}%</span>` : ''}</div></div><div class="acts"><button class="btn s" data-pub="${esc(s.id)}">${s.published !== false ? 'Скрыть' : 'Опубликовать'}</button><button class="btn s p" data-edit="${esc(s.id)}">Изменить</button><button class="btn s d" data-del="${esc(s.id)}" aria-label="Удалить сериал"><svg class="i" viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button></div></div>`).join('') : `<div class="empty">${CAT.length ? 'Ничего не найдено' : 'Каталог пуст. Нажмите «Новый сериал», чтобы добавить первый.'}</div>`;
 }
 $('#sq').oninput = drawSeries; $('#sf').onchange = drawSeries;
 const saveCat = () => api('catalog', {method: 'PUT', body: {catalog: CAT}});
@@ -534,7 +535,14 @@ $('#slist').onclick = async e => {
   const p = e.target.closest('[data-pub]'), ed = e.target.closest('[data-edit]');
   if (p) { const s = CAT.find(x => x.id === p.dataset.pub); s.published = s.published === false; await saveCat(); toast(s.published ? 'Сериал опубликован' : 'Сериал скрыт'); drawSeries() }
   if (ed) editSeries(CAT.find(x => x.id === ed.dataset.edit));
+  const dl = e.target.closest('[data-del]'); if (dl) delSeries(CAT.find(x => x.id === dl.dataset.del));
 };
+async function delSeries(s, onCancel) {
+  const n = (s.video || []).length;
+  if (!await ask('Удалить сериал навсегда?', `«${s.t}» будет удалён из приложения и с сервера: ${n} серий${s.poster ? ', постер' : ''}${s.trailer ? ', трейлер' : ''}. Восстановить будет нельзя. История оплат останется.`, 'Удалить навсегда', 1)) { if (onCancel) onCancel(); return }
+  try { const r = await api('series/' + encodeURIComponent(s.id), {method: 'DELETE'}); CAT = CAT.filter(x => x.id !== s.id); toast(`Удалено: «${s.t}»${r.files ? `, файлов ${r.files} (${fmtMB(r.bytes)})` : ''}`); drawSeries() }
+  catch(e) { toast(e.message) }
+}
 $('#addSeries').onclick = () => editSeries(null);
 
 /* ---------- импорт готовых папок ---------- */
@@ -677,6 +685,7 @@ function editSeries(s, keep) {
   </div>
   <div class="eph"><h3>Серии <small style="color:var(--mute);font-weight:600" id="eCnt"></small></h3><button class="btn s" id="eUrl">Добавить по ссылке</button><label class="btn s p" style="margin:0;color:#fff">Загрузить видео<input type="file" accept="video/*" multiple id="eVid" hidden></label></div>
   <div class="eplist" id="eList"></div>
+  <p style="color:var(--mute);font-size:12px;margin:8px 0 0">Убранные серии, постер и трейлер удаляются с сервера после «Сохранить».</p>
   <div class="drop" id="eDrop">Перетащите сюда файлы серий (.mp4, вертикальные 9:16). Порядок — по имени файла: 01.mp4, 02.mp4…</div>
   <div class="upbar" id="eUp" hidden><i></i></div>
   <div class="mf">${s ? '<button class="btn d" id="eDel">Удалить сериал</button><span class="sp"></span>' : ''}<button class="btn" data-close>Отмена</button><button class="btn p" id="eSave">Сохранить</button></div>`);
@@ -741,7 +750,7 @@ function editSeries(s, keep) {
   };
   const running = JOBS.find(j => j.series === E.id && (j.state === 'run' || j.state === 'queued'));
   if (running) watchJob(running.id, E.id);
-  if (s) $('#eDel').onclick = async () => { if (await ask('Удалить сериал?', `«${s.t}» исчезнет из приложения. Купившие его сохранят запись в оплатах.`, 'Удалить', 1)) { CAT = CAT.filter(x => x.id !== s.id); SET.top = SET.top.filter(x => x !== s.id); await saveCat(); toast('Сериал удалён'); drawSeries() } else editSeries(s) };
+  if (s && !s._new) $('#eDel').onclick = () => delSeries(s, () => editSeries(s));
 }
 function fmtT(s) { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') }
 let JOBS = [];
