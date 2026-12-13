@@ -420,6 +420,8 @@ async function mock(path, opt) {
   if (path === 'grant') { const u = D.users[b.user]; if (b.days) u.vip = Math.max(Date.now(), u.vip) + b.days * 864e5; if (b.series && !u.bought.includes(b.series)) u.bought.push(b.series); if (b.revoke) { u.vip = 0; u.bought = [] } return {ok: true} }
   if (path === 'refund') { const p = D.payments.find(x => x.id === b.id); p.refunded = Date.now(); return {ok: true} }
   if (path === 'autocut') { const j = {id: 'j' + Date.now(), series: b.series, state: 'run', stage: 'Анализирую видео', progress: 0, created: Date.now(), o: b}; (D.jobs = D.jobs || []).unshift(j); return {job: j} }
+  if (path === 'split') { const s = D.catalog.find(x => x.id === b.series); s.video = []; s.info = {}; b.parts.forEach((p, i) => { const u = `/uploads/${s.id}-${String(i + 1).padStart(3, '0')}.mp4`; s.video.push(u); s.info[u] = {dur: Math.round(p.end - p.start), in: 0, out: p.end - p.start} }); s.n = s.video.length;
+    const j = {id: 'j' + Date.now(), series: b.series, state: 'done', stage: 'Готово', progress: 1, created: Date.now(), result: {episodes: b.parts.length}}; (D.jobs = D.jobs || []).unshift(j); return {job: j} }
   if (path.startsWith('series/') && opt.method === 'DELETE') { const id = decodeURIComponent(path.slice(7)), s = D.catalog.find(x => x.id === id); D.catalog = D.catalog.filter(x => x.id !== id); return {ok: true, files: s ? (s.video || []).length : 0, bytes: s ? (s.video || []).length * 12e6 : 0} }
   if (path === 'jobs') return {jobs: D.jobs || []};
   if (path.startsWith('jobs/')) {
@@ -564,12 +566,16 @@ async function groupFolders(files) {
   for (const [dir, fs] of Object.entries(by)) {
     const manifest = fs.find(f => /^serii\.json$/i.test(f.name));
     const vids = fs.filter(f => VID.test(f.name) && !/^trailer\./i.test(f.name));
-    const eps = (manifest ? vids : vids.filter(f => EPNAME.test(f.name))).sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
-    if (!eps.length) continue;
+    let man = null; if (manifest) { try { man = JSON.parse(await manifest.text()) } catch(e) {} }
+    // разметка без файлов (start/end) + одно целое видео: сервер сам режет на серии
+    const full = Array.isArray(man) && man.length && man.every(p => p.file == null && p.start != null && p.end != null) && vids.length
+      ? {file: vids.reduce((a, b) => b.size > a.size ? b : a), parts: man.map(p => ({start: +p.start, end: +p.end}))} : null;
+    const eps = full ? [] : (manifest ? vids : vids.filter(f => EPNAME.test(f.name))).sort((a, b) => a.name.localeCompare(b.name, 'ru', {numeric: true}));
+    if (!eps.length && !full) continue;
     let info = {};
-    if (manifest) { try { JSON.parse(await manifest.text()).forEach(({file, ...rest}) => info[file] = rest) } catch(e) {} }
+    if (Array.isArray(man) && !full) man.forEach(({file, ...rest}) => info[file] = rest);
     const folder = dir.split('/').pop() || 'Новый сериал';
-    groups.push({dir, title: folder.replace(/\s*[—–-]\s*серии\s*$/i, '').trim() || folder, eps, info,
+    groups.push({dir, title: folder.replace(/\s*[—–-]\s*серии\s*$/i, '').trim() || folder, eps, info, full,
       trailer: fs.find(f => /^trailer\.(mp4|mov|webm|m4v)$/i.test(f.name)),
       poster: fs.find(f => /^poster\./i.test(f.name) && IMGX.test(f.name)) || fs.find(f => IMGX.test(f.name) && !/^logo\./i.test(f.name)), on: true});
   }
@@ -578,13 +584,13 @@ async function groupFolders(files) {
 async function openImport(files) {
   const c = await api('catalog'); CAT = c.catalog;
   const G = await groupFolders(files);
-  if (!G.length) { toast('В папке нет серий: нужны файлы вида seria-001.mp4 или serii.json'); return }
+  if (!G.length) { toast('В папке нет серий: нужны файлы seria-001.mp4 или целое видео + serii.json с разметкой'); return }
   const same = g => CAT.find(s => s.t.trim().toLowerCase() === g.title.trim().toLowerCase());
   const genres = [...new Set(CAT.map(x => x.g).filter(Boolean))];
-  const card = (g, i) => { const ex = same(g), have = ex ? g.eps.filter(f => (ex.src || {})[f.name]).length : 0, size = g.eps.reduce((a, f) => a + f.size, 0) + (g.trailer ? g.trailer.size : 0);
+  const card = (g, i) => { const ex = same(g), have = g.full ? 0 : ex ? g.eps.filter(f => (ex.src || {})[f.name]).length : 0, size = g.eps.reduce((a, f) => a + f.size, 0) + (g.full ? g.full.file.size : 0) + (g.trailer ? g.trailer.size : 0);
     return `<div class="imp ${g.on ? '' : 'off'}" data-g="${i}"><div class="thumb">${g.poster ? `<img src="${URL.createObjectURL(g.poster)}" alt="">` : art({c: ['#ff4d6d', '#3a0ca3'], m: 'love'})}</div><div>
       <div class="fg"><div><label for="it${i}">Название</label><input id="it${i}" value="${esc(g.title)}" maxlength="60"></div><div><label for="ig${i}">Жанр</label><input id="ig${i}" value="${esc(ex ? ex.g : '')}" list="igl" maxlength="30" placeholder="Например, Мелодрама"></div></div>
-      <div class="m"><span><b>${g.eps.length}</b> серий</span><span>${fmtMB(size)}</span><span class="${g.trailer ? 'ok' : ''}">${g.trailer ? 'трейлер ✓' : 'без трейлера'}</span><span class="${g.poster ? 'ok' : ''}">${g.poster ? 'постер ✓' : 'без постера'}</span><span class="${Object.keys(g.info).length ? 'ok' : ''}">${Object.keys(g.info).length ? 'serii.json ✓' : 'без serii.json'}</span></div>
+      <div class="m"><span><b>${g.full ? g.full.parts.length : g.eps.length}</b> серий${g.full ? ' · целое видео, нарежет сервер' : ''}</span><span>${fmtMB(size)}</span><span class="${g.trailer ? 'ok' : ''}">${g.trailer ? 'трейлер ✓' : 'без трейлера'}</span><span class="${g.poster ? 'ok' : ''}">${g.poster ? 'постер ✓' : 'без постера'}</span><span class="${g.full || Object.keys(g.info).length ? 'ok' : ''}">${g.full ? 'разметка ✓' : Object.keys(g.info).length ? 'serii.json ✓' : 'без serii.json'}</span></div>
       ${ex ? `<div class="m warn" style="margin-top:4px">Такой сериал уже есть: ${have ? `загружено ${have} из ${g.eps.length}, продолжим с места остановки` : 'серии добавятся в него'}</div>` : ''}
       <button class="inc" data-inc="${i}"><span class="sw ${g.on ? 'on' : ''}"></span>Загружать</button></div></div>` };
   let pub = true;
@@ -600,7 +606,7 @@ async function openImport(files) {
     G.forEach((g, i) => { g.title = $('#it' + i).value.trim() || g.title; g.genre = $('#ig' + i).value.trim() || 'Сериал' });
     const todo = G.filter(g => g.on); if (!todo.length) { toast('Выберите хотя бы один сериал'); return }
     BUSY = true; $('#impGo').disabled = true; $('#impCancel').hidden = true; $$('#modal [data-close]').forEach(x => x.hidden = true); $('#impList').style.pointerEvents = 'none'; $('#impProg').hidden = false;
-    const total = todo.reduce((a, g) => a + g.eps.reduce((s, f) => s + f.size, 0) + (g.trailer ? g.trailer.size : 0) + (g.poster ? g.poster.size : 0), 0);
+    const total = todo.reduce((a, g) => a + g.eps.reduce((s, f) => s + f.size, 0) + (g.full ? g.full.file.size : 0) + (g.trailer ? g.trailer.size : 0) + (g.poster ? g.poster.size : 0), 0);
     let doneB = 0; const t0 = Date.now(), live = {};
     const show = (label) => { const cur = doneB + Object.values(live).reduce((a, x) => a + x, 0), f = cur / total, sp = cur / Math.max(1, (Date.now() - t0) / 1000), left = sp > 0 ? (total - cur) / sp : 0;
       $('#impStage').textContent = label; $('#impPct').textContent = `${fmtMB(cur)} / ${fmtMB(total)}${left > 5 ? ` · ~${left > 90 ? Math.round(left / 60) + ' мин' : Math.round(left) + ' с'}` : ''}`; $('#impBar').style.width = (f * 100) + '%' };
@@ -613,12 +619,26 @@ async function openImport(files) {
         s = {id, t: g.title, g: g.genre, d: '', m: 'love', c: ['#ff4d6d', '#3a0ca3'], poster: '', video: [], hot: false, fresh: true, published: false, created: Date.now()}; CAT.unshift(s) }
       s.g = g.genre || s.g; s.src = s.src || {}; s.info = s.info || {};
       let saving = Promise.resolve();
-      const persist = () => { s.video = g.eps.map(f => s.src[f.name]).filter(Boolean); s.n = s.video.length; saving = saving.then(() => saveCat()).catch(() => {}); return saving };
+      const persist = () => { if (!g.full) { s.video = g.eps.map(f => s.src[f.name]).filter(Boolean); s.n = s.video.length } saving = saving.then(() => saveCat()).catch(() => {}); return saving };
       await persist();
       try {
         if (g.poster && !s.src['poster:' + g.poster.name]) { const u = await put(g.poster, 'p', pre + 'Постер'); s.poster = u; s.src['poster:' + g.poster.name] = u; await persist() } else if (g.poster) doneB += g.poster.size;
         if (g.trailer && !s.src['trailer:' + g.trailer.name]) { const u = await put(g.trailer, 't', pre + 'Трейлер'); s.trailer = u; s.src['trailer:' + g.trailer.name] = u; await persist() } else if (g.trailer) doneB += g.trailer.size;
       } catch(e) { failed++ }
+      if (g.full) { // целое видео → загрузка → нарезка на сервере по разметке (секунды, без перекодирования)
+        try {
+          if ((s.video || []).length === g.full.parts.length) { doneB += g.full.file.size; show(pre + g.title + ': уже загружен') }
+          else {
+            const u = await put(g.full.file, 'full', `${pre}${g.title}: видео`);
+            await saving; const {job} = await api('split', {method: 'POST', body: {series: s.id, file: u, parts: g.full.parts}});
+            for (;;) { await new Promise(r => setTimeout(r, 1500)); const j = (await api('jobs/' + job.id)).job;
+              $('#impStage').textContent = `${pre}${g.title}: ${j.stage}`; if (j.state === 'done') break; if (j.state === 'error') throw new Error(j.error) }
+          }
+          CAT = (await api('catalog')).catalog; s = CAT.find(x => x.id === s.id);   // серии добавил сервер — берём свежий каталог
+          if (pub) { s.published = true; await saveCat() }
+        } catch(e) { failed++; toast(e.message || 'Ошибка нарезки') }
+        continue;
+      }
       const queue = g.eps.map((f, i) => ({f, i})).filter(x => { if (s.src[x.f.name]) { doneB += x.f.size; return false } return true });
       let n = g.eps.length - queue.length;
       const worker = async () => { while (queue.length) { const {f} = queue.shift();

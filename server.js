@@ -12,6 +12,8 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { autocut } = require('./cutter');
+const { execFile } = require('child_process');
+const run = (bin, args) => new Promise((ok, no) => execFile(bin, args, { maxBuffer: 256 << 20 }, (e, out, err) => e ? no(new Error((err || e.message).slice(-300))) : ok(out)));
 
 const TOKEN = process.env.BOT_TOKEN || '';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
@@ -150,6 +152,19 @@ function removeFiles(names, keepCatalog) {
 /* ---------- автонарезка: очередь, по одной задаче (кодирование нагружает процессор) ---------- */
 const jobs = {};
 let queue = Promise.resolve();
+async function splitParts(src, parts, prefix, onp) {
+  const kf = (await run('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', src]))
+    .split('\n').filter(l => l.includes(',K')).map(l => +l.split(',')[0]).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const { start, end } = parts[i]; let k0 = 0; for (const k of kf) { if (k <= start + 1e-3) k0 = k; else break; }
+    const file = `${prefix}-${String(i + 1).padStart(3, '0')}.mp4`;
+    await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', k0.toFixed(3), '-i', src, '-t', (end - k0).toFixed(3), '-c', 'copy', '-avoid_negative_ts', 'make_zero', '-movflags', '+faststart', path.join(UPLOADS, file)]);
+    out.push({ file, dur: +(end - start).toFixed(1), in: +(start - k0).toFixed(3), out: +(end - k0).toFixed(3) });
+    onp(`Нарезка: серия ${i + 1} из ${parts.length}`, (i + 1) / parts.length);
+  }
+  return out;
+}
 function startCut(o) {
   const job = { id: crypto.randomBytes(6).toString('hex'), series: o.series, state: 'queued', stage: 'В очереди', progress: 0, created: Date.now() };
   jobs[job.id] = job;
@@ -158,12 +173,13 @@ function startCut(o) {
     job.state = 'run';
     const src = path.join(UPLOADS, path.basename(o.file));
     try {
-      const r = await autocut(src, { target: o.target, format: o.format, trailer: o.trailer, poster: o.poster, outDir: UPLOADS, prefix: o.series + '-' + Date.now().toString(36) },
-        (stage, f) => { job.stage = stage; job.progress = f; });
+      const prefix = o.series + '-' + Date.now().toString(36), onp = (stage, f) => { job.stage = stage; job.progress = f; };
+      const r = o.parts ? { episodes: await splitParts(src, o.parts, prefix, onp) } : await autocut(src, { target: o.target, format: o.format, trailer: o.trailer, poster: o.poster, outDir: UPLOADS, prefix }, onp);
       const s = db.catalog.find(x => x.id === o.series);
       if (s) {
+        if (o.parts) { const old = [...(s.video || [])]; s.video = []; s.info = {}; removeFiles(old.map(fileOf).filter(Boolean), db.catalog); }   // разметка заменяет серии целиком
         s.video = s.video || []; s.info = s.info || {};
-        r.episodes.forEach(e => { const u = '/uploads/' + e.file; s.video.push(u); s.info[u] = { dur: e.dur, hook: e.hook }; });
+        r.episodes.forEach(e => { const u = '/uploads/' + e.file; s.video.push(u); s.info[u] = e.in != null ? { dur: e.dur, in: e.in, out: e.out } : { dur: e.dur, hook: e.hook }; });
         if (r.trailer) s.trailer = '/uploads/' + r.trailer;
         if (r.poster) s.poster = '/uploads/' + r.poster;
         s.n = s.video.length; saveDb();
@@ -343,6 +359,15 @@ http.createServer(async (req, res) => {
         if (!db.catalog.some(x => x.id === j.series)) return json(res, 400, { error: 'Сначала сохраните сериал' });
         if (!/^\/uploads\/[\w.-]+$/.test(j.file || '') || !fs.existsSync(path.join(UPLOADS, path.basename(j.file)))) return json(res, 400, { error: 'Файл не найден' });
         const job = startCut({ series: j.series, file: j.file, target: Math.max(30, Math.min(300, +j.target || 90)), format: ['crop', 'blur', 'keep'].includes(j.format) ? j.format : 'crop', trailer: j.trailer !== false, poster: !!j.poster, removeSource: j.removeSource !== false });
+        return json(res, 200, { job });
+      }
+      if (a === 'split' && req.method === 'POST') { // целое видео + разметка serii.json → серии (без перекодирования, быстро)
+        const j = await readBody(req);
+        if (!db.catalog.some(x => x.id === j.series)) return json(res, 400, { error: 'Сначала сохраните сериал' });
+        if (!/^\/uploads\/[\w.-]+$/.test(j.file || '') || !fs.existsSync(path.join(UPLOADS, path.basename(j.file)))) return json(res, 400, { error: 'Файл не найден' });
+        const parts = (Array.isArray(j.parts) ? j.parts : []).map(p => ({ start: +p.start, end: +p.end })).filter(p => p.start >= 0 && p.end > p.start + 1).slice(0, 500);
+        if (!parts.length) return json(res, 400, { error: 'Пустая разметка' });
+        const job = startCut({ series: j.series, file: j.file, parts, removeSource: j.removeSource !== false });
         return json(res, 200, { job });
       }
       if (a.startsWith('series/') && req.method === 'DELETE') { // удалить сериал полностью: из каталога и все его файлы с диска
