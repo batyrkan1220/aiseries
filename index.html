@@ -24,7 +24,7 @@ img,video,svg{-webkit-user-drag:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pr-btn{transition:transform .15s var(--ease)}
-.pr-btn:active,.card:active,.top10:active,.chip:active,.hb:active,.cta:active,.ghost:active,.promo:active,.plan:active,.pay:active,.eps button:active,.list>*:active,.side button:active{transform:scale(.95)}
+.pr-btn:active,.card:active,.chip:active,.hb:active,.cta:active,.ghost:active,.promo:active,.plan:active,.pay:active,.eps button:active,.list>*:active,.side button:active{transform:scale(.95)}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .star{width:14px;height:14px;fill:var(--gold);vertical-align:-2px;flex:none}
 .app{max-width:var(--w);margin:0 auto;min-height:100dvh;position:relative;overflow-x:clip}
@@ -96,10 +96,12 @@ img.art.ld{opacity:1}
 .card small{color:var(--mute);font-size:12px}
 .pbar2{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2);z-index:1}
 .pbar2 i{display:block;height:100%;background:var(--acc)}
-.top10{flex:0 0 calc((100% - 20px)/2.4);display:flex;align-items:flex-end;text-align:left;transition:transform .15s var(--ease)}
-.top10 .num{font-size:88px;font-weight:800;line-height:.8;color:var(--bg);-webkit-text-stroke:2px #5a5464;margin-right:-14px;z-index:1;letter-spacing:-.06em}
+.top10{flex:0 0 calc((100% - 20px)/2.5);position:relative;padding-left:26px;text-align:left;display:block}
+.top10 .num{position:absolute;left:0;bottom:-4px;z-index:2;font-size:76px;font-weight:800;line-height:.8;color:var(--bg);-webkit-text-stroke:2px #5a5464;letter-spacing:-.06em;pointer-events:none}
 .top10:nth-child(-n+3) .num{-webkit-text-stroke-color:var(--acc)}
-.top10 .poster{flex:1}
+.top10 .poster{width:100%}
+.top10:active{transform:none}
+.top10:active .poster{transform:scale(.97);transition:transform .15s var(--ease)}
 .cont{flex:0 0 calc((100% - 10px)/1.6);text-align:left}
 .cont .poster{aspect-ratio:16/10}
 .cont .play{position:absolute;inset:0;display:grid;place-items:center;z-index:1}
