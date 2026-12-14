@@ -301,7 +301,7 @@ nav .ind::after{content:"";width:28px;height:3px;border-radius:0 0 3px 3px;backg
   </div>
   <div class="stime" id="stime"></div>
   <div class="pbot">
-    <h4 id="pName"></h4><p id="pEp"></p>
+    <p id="pEp"></p>
     <div class="seek" id="seek"><div class="pbar"><i id="pbar"></i></div></div>
     <button class="epbtn" id="listBtn2"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span id="epInfo"></span><svg class="i" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button>
   </div>
@@ -589,7 +589,7 @@ function play(s, ep) {
   if (!s) return;
   clearTimeout(closeT); player.classList.remove('drag');
   cur = s; idx = Math.max(0, Math.min(ep ?? st.prog[s.id] ?? 0, s.n - 1));
-  $('#pTitle').textContent = s.t; $('#pName').textContent = s.t;
+  $('#pTitle').textContent = s.t;
   feed.innerHTML = Array.from({length: s.n}, (_, i) => `<div class="ep" data-i="${i}"></div>`).join('');
   player.hidden = false; player.style.transform = ''; player.offsetWidth; player.classList.add('in');
   document.documentElement.style.overflow = 'hidden';
