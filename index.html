@@ -73,14 +73,14 @@ main>section.fromL{animation-name:tabInL}
 .dots{display:flex;justify-content:center;gap:5px;margin:-18px 0 8px;height:4px;position:relative;z-index:3}
 .dots i{width:14px;height:4px;border-radius:2px;background:var(--line);transition:width .3s var(--ease),background .3s}
 .dots i.on{width:26px;background:#fff}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 4px;scrollbar-width:none;overscroll-behavior-x:contain}
+.chips{display:flex;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px 16px 4px;scrollbar-width:none;overscroll-behavior-x:contain}
 .chip{flex:none;background:var(--card);border-radius:20px;padding:0 16px;height:38px;font-weight:700;font-size:13px;transition:background .2s,color .2s,transform .15s var(--ease)}
 .chip.on{background:#fff;color:#000}
 h3{font-size:19px;margin:24px 16px 12px;display:flex;align-items:center;justify-content:space-between;letter-spacing:-.015em}
 h3 small{font-size:13px;color:var(--mute);font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px;padding:0 16px}
 @media(max-width:340px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.row{display:flex;gap:10px;overflow-x:auto;padding:0 16px;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.row{display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;padding:0 16px;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
 .row>*{scroll-snap-align:start}
 .row .card{flex:0 0 calc((100% - 20px)/3.3)}
 .card{text-align:left;display:block;width:100%;transition:transform .15s var(--ease)}
@@ -97,7 +97,7 @@ img.art.ld{opacity:1}
 .pbar2{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.2);z-index:1}
 .pbar2 i{display:block;height:100%;background:var(--acc)}
 .top10{flex:0 0 calc((100% - 20px)/2.5);position:relative;padding-left:26px;text-align:left;display:block}
-.top10 .num{position:absolute;left:0;bottom:-4px;z-index:2;font-size:76px;font-weight:800;line-height:.8;color:var(--bg);-webkit-text-stroke:2px #5a5464;letter-spacing:-.06em;pointer-events:none}
+.top10 .num{position:absolute;left:0;bottom:0;z-index:2;font-size:76px;font-weight:800;line-height:.8;color:var(--bg);-webkit-text-stroke:2px #5a5464;letter-spacing:-.06em;pointer-events:none}
 .top10:nth-child(-n+3) .num{-webkit-text-stroke-color:var(--acc)}
 .top10 .poster{width:100%}
 .top10:active{transform:none}
