@@ -273,7 +273,6 @@ nav .ind::after{content:"";width:28px;height:3px;border-radius:0 0 3px 3px;backg
   <h3 id="gTitle">Все сериалы <small id="gCount"></small></h3>
   <div class="grid" id="grid"><div class="poster sk"></div><div class="poster sk"></div><div class="poster sk"></div></div>
   <button class="promo" data-pay="vip"><div><b>Все сериалы без ограничений</b><small>Неделя или месяц — смотрите всё подряд</small></div><span class="go">от <span id="promoP"></span></span></button>
-  <div id="freshWrap"><h3>Новинки</h3><div class="row" id="fresh"></div></div>
  </section>
  <section id="vSearch" hidden><div class="grid" id="sRes"></div></section>
  <section id="vMy" hidden>
@@ -466,9 +465,6 @@ function renderHome() {
   const top = TOP.map(byId).filter(Boolean);
   $('#topH').hidden = $('#top').hidden = top.length < 3;
   $('#top').innerHTML = top.map((s, i) => `<button class="top10" data-open="${esc(s.id)}"><span class="num">${i + 1}</span><div class="poster">${art(s)}</div></button>`).join('');
-  const fresh = CATALOG.filter(s => s.fresh);
-  $('#freshWrap').hidden = !fresh.length;
-  $('#fresh').innerHTML = fresh.map(card).join('');
   const cont = Object.keys(st.seen).sort((a, b) => st.seen[b] - st.seen[a]).map(byId).filter(Boolean);
   $('#contWrap').innerHTML = cont.length ? `<h3>Продолжить просмотр</h3><div class="row">${cont.map(contCard).join('')}</div>` : '';
   $('#promoP').textContent = tg_(PLANS.week.price).replace('≈ ', '');
