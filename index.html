@@ -24,7 +24,7 @@ img,video,svg{-webkit-user-drag:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:0;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pr-btn{transition:transform .15s var(--ease)}
-.pr-btn:active,.card:active,.top10:active,.slide .cover:active,.chip:active,.hb:active,.cta:active,.ghost:active,.promo:active,.plan:active,.pay:active,.eps button:active,.list>*:active,.side button:active{transform:scale(.95)}
+.pr-btn:active,.card:active,.top10:active,.chip:active,.hb:active,.cta:active,.ghost:active,.promo:active,.plan:active,.pay:active,.eps button:active,.list>*:active,.side button:active{transform:scale(.95)}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .star{width:14px;height:14px;fill:var(--gold);vertical-align:-2px;flex:none}
 .app{max-width:var(--w);margin:0 auto;min-height:100dvh;position:relative;overflow-x:clip}
@@ -49,32 +49,30 @@ main>section{animation:tabIn .28s var(--ease)}
 main>section.fromL{animation-name:tabInL}
 @keyframes tabIn{from{opacity:0;transform:translateX(24px)}}
 @keyframes tabInL{from{opacity:0;transform:translateX(-24px)}}
-.hero{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px;scrollbar-width:none;scroll-padding:0 16px;overscroll-behavior-x:contain}
+.hero{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;margin-top:-4px}
 .hero::-webkit-scrollbar,.row::-webkit-scrollbar,.chips::-webkit-scrollbar,.ranges::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;border-radius:22px;overflow:hidden;background:var(--card);transform:translateZ(0);display:flex;gap:14px;padding:14px;align-items:stretch}
-.slide .bg{position:absolute;inset:-20px;overflow:hidden;filter:blur(26px) brightness(.45) saturate(1.3);transform:scale(1.1)}
-.slide .bg .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.slide .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,10,15,.15),rgba(11,10,15,.55))}
-.slide .cover{position:relative;z-index:1;flex:0 0 40%;aspect-ratio:9/16;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.slide .cover .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.slide .info{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:flex-end;padding:4px 0}
+.slide{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;background:var(--card);aspect-ratio:375/460;max-height:560px;width:100%}
+.slide .art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.slide .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,10,15,.25),transparent 22%,transparent 50%,rgba(11,10,15,.75) 78%,var(--bg))}
+.slide .info{position:absolute;left:16px;right:16px;bottom:30px;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center}
+.slide .meta{justify-content:center}
+.slide .meta span{background:rgba(255,255,255,.18)}
+.slide .meta .hot{background:var(--grad)}
+.slide .play{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#fff;color:#000;border-radius:26px;height:48px;min-width:170px;padding:0 26px;font-weight:800;font-size:17px;transition:transform .15s var(--ease)}
+.slide .play:active{transform:scale(.95)}
+.slide .play svg{fill:#000;stroke:none;width:18px;height:18px}
 .meta{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
 .meta span{font-size:12px;font-weight:700;background:rgba(255,255,255,.16);padding:3px 9px;border-radius:20px}
 .meta .hot{background:var(--grad)}
-.slide h2{margin:0 0 6px;font-size:clamp(20px,5.6vw,26px);line-height:1.1;letter-spacing:-.02em;text-shadow:0 2px 20px rgba(0,0,0,.5);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.slide p{margin:0 0 14px;color:#dcd8e2;font-size:13px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.slide h2{margin:0 0 10px;font-size:clamp(24px,7vw,32px);line-height:1.1;letter-spacing:-.02em;text-shadow:0 2px 16px rgba(0,0,0,.6);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .btns{display:flex;gap:8px}
-.slide .btns .cta{flex:1;min-width:0;padding:0 10px;font-size:14px;gap:6px}
-.slide .btns .cta svg{width:18px;height:18px}
-.slide .ghost{width:44px;height:48px}
-.slide .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--grad);border-radius:14px;padding:0 18px;font-weight:800;height:48px;font-size:15px;box-shadow:0 8px 24px rgba(255,61,90,.35);transition:transform .15s var(--ease)}
 .cta svg{fill:#fff;stroke:none}
 .ghost{flex:none;width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.16);display:grid;place-items:center;transition:transform .15s var(--ease)}
 .ghost.saved svg{fill:var(--gold);stroke:var(--gold)}
-.dots{display:flex;justify-content:center;gap:5px;margin:12px 0 2px;height:6px}
-.dots i{width:6px;height:6px;border-radius:3px;background:var(--line);transition:width .3s var(--ease),background .3s}
-.dots i.on{width:22px;background:var(--acc)}
+.dots{display:flex;justify-content:center;gap:5px;margin:-18px 0 8px;height:4px;position:relative;z-index:3}
+.dots i{width:14px;height:4px;border-radius:2px;background:var(--line);transition:width .3s var(--ease),background .3s}
+.dots i.on{width:26px;background:#fff}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 4px;scrollbar-width:none;overscroll-behavior-x:contain}
 .chip{flex:none;background:var(--card);border-radius:20px;padding:0 16px;height:38px;font-weight:700;font-size:13px;transition:background .2s,color .2s,transform .15s var(--ease)}
 .chip.on{background:#fff;color:#000}
@@ -433,11 +431,11 @@ function renderHero() {
   const key = hot.map(s => s.id + (s.poster || '') + (s.trailer || '')).join() + FREE + LOGO;
   if (key !== heroKey) { // пересобираем, только если что-то поменялось — трейлер не перезапускается
     heroKey = key;
-    $('#hero').innerHTML = hot.map((s, i) => `<div class="slide"><div class="bg">${art(s, i === 0)}</div><div class="shade"></div><button class="cover" data-open="${esc(s.id)}" aria-label="${esc(s.t)}">${art(s, i === 0)}</button><div class="info"><div class="meta"><span class="hot">#${i + 1} Хит</span><span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span></div><h2>${esc(s.t)}</h2><p>${esc(s.d)}</p><div class="btns"><button class="cta" data-open="${esc(s.id)}">${PLAY}<span class="lbl"></span></button><button class="ghost" data-fav="${esc(s.id)}" aria-label="В список"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button></div></div></div>`).join('');
+    $('#hero').innerHTML = hot.map((s, i) => `<div class="slide" data-open="${esc(s.id)}">${art(s, i === 0)}<div class="shade"></div><div class="info"><h2>${esc(s.t)}</h2><div class="meta"><span class="hot">#${i + 1} Хит</span><span>${esc(s.g)}</span><span>${pl(s.n, EP)}</span></div><button class="play" data-open="${esc(s.id)}">${PLAY}<span class="lbl"></span></button></div></div>`).join('');
     $('#dots').innerHTML = hot.length > 1 ? hot.map((_, i) => `<i class="${i === heroI ? 'on' : ''}"></i>`).join('') : '';
     heroPlay();
   }
-  $$('#hero .slide').forEach((el, i) => { const s = hot[i]; el.querySelector('.lbl').textContent = st.prog[s.id] != null ? `Серия ${st.prog[s.id] + 1}` : 'Смотреть'; el.querySelector('.ghost').classList.toggle('saved', st.fav.includes(s.id)) });
+  $$('#hero .slide').forEach((el, i) => { const s = hot[i]; el.querySelector('.lbl').textContent = st.prog[s.id] != null ? `Серия ${st.prog[s.id] + 1}` : 'Смотреть' });
 }
 let heroI = 0, heroTouch = 0, heroT;
 // играет только трейлер на видимом слайде, остальные даже не грузятся
