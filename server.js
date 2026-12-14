@@ -106,14 +106,15 @@ let epCache = { v: -1, set: null };
 const epFiles = () => { if (epCache.v !== dbv) { const set = new Set(); db.catalog.forEach(s => (s.video || []).forEach(u => { const f = fileOf(u); if (f) set.add(f); })); epCache = { v: dbv, set }; } return epCache.set; };
 // каталог для зрителя: без ссылок на файлы серий
 function publicCat() {
-  const catalog = db.catalog.filter(s => s.published !== false).map(s => {
+  const T = !!db.settings.test;
+  const catalog = db.catalog.filter(s => T || s.published !== false).map(s => {
     const { video, info, src, ...rest } = s;
     const n = (video || []).length || s.n || 0;
     const eps = (video || []).map(u => { const i = (info || {})[u] || {}; return { dur: i.dur, in: i.in, out: i.out }; });
     return { ...rest, n, eps };
   }).filter(s => s.n > 0);
   const S = db.settings;
-  return { catalog, plans: S.plans, free: S.free, top: S.top, kzt: S.kzt || 8.7, logo: S.logo === 'none' ? '' : (S.logo || '/logo.png'), logoBox: S.logoBox,
+  return { catalog, plans: S.plans, free: T ? 99999 : S.free, top: S.top, kzt: S.kzt || 8.7, logo: S.logo === 'none' ? '' : (S.logo || '/logo.png'), logoBox: S.logoBox,
     bot: BOT, app: S.app || '', support: S.support || '', tg: !!TOKEN };
 }
 // Mini App: каталог вшит прямо в страницу (без второго запроса), сжатие gzip
@@ -236,11 +237,11 @@ http.createServer(async (req, res) => {
     }
     // ссылки на серии: только тем, кому серия доступна (бесплатная, куплен сериал или безлимит)
     if (p === '/api/play' && req.method === 'POST') {
-      const j = await readBody(req), s = db.catalog.find(x => x.id === j.id && x.published !== false);
+      const j = await readBody(req), s = db.catalog.find(x => x.id === j.id && (db.settings.test || x.published !== false));
       if (!s) return json(res, 404, { error: 'not found' });
       let rec = null;
       if (TOKEN) { const u = userFrom(j.initData); if (!u) return json(res, 403, { error: 'bad initData' }); rec = db.users[u.id]; }
-      const full = rec && ((rec.bought || []).includes(s.id) || (rec.vip || 0) > Date.now()), free = db.settings.free ?? 5;
+      const full = !!db.settings.test || rec && ((rec.bought || []).includes(s.id) || (rec.vip || 0) > Date.now()), free = db.settings.free ?? 5;
       const urls = {}; let locked = false;
       for (const i of [].concat(j.eps || []).slice(0, 4)) {
         const k = +i; if (!(k >= 0 && k < (s.video || []).length)) continue;

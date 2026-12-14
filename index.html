@@ -775,7 +775,7 @@ let range = 0;
 function showEps() {
   if (!cur) return;
   $('#esTitle').textContent = cur.t;
-  $('#esSub').textContent = `${cur.g} · ${pl(cur.n, EP)} · ${FREE} бесплатно`;
+  $('#esSub').textContent = `${cur.g} · ${pl(cur.n, EP)} · ${canWatch(cur, cur.n - 1) ? 'открыто' : FREE + ' бесплатно'}`;
   $('#esDesc').textContent = cur.d;
   range = Math.floor(idx / 30);
   drawEps(); openSheet('#epSheet');
